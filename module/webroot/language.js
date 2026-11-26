@@ -1,0 +1,105 @@
+const translations = {
+    '狀態':['Status','状态'],'無線':['Wireless','无线'],'有線':['USB','有线'],'設定':['Settings','设置'],
+    '開啟 ADB':['Enable ADB','开启 ADB'],'關閉 ADB':['Disable ADB','关闭 ADB'],
+    '複製 ADB 位址':['Copy ADB address','复制 ADB 地址'],
+    '限時無線偵錯':['Timed wireless debugging','限时无线调试'],'開啟 15 分鐘':['Enable for 15 minutes','开启 15 分钟'],
+    '開啟 60 分鐘':['Enable for 60 minutes','开启 60 分钟'],
+    '到期關閉 TLS 無線偵錯，固定 TCP 由無線頁管理。':['Expiry disables TLS debugging. Manage fixed TCP on the Wireless page.','到期关闭 TLS 无线调试，固定 TCP 由无线页管理。'],
+    '管理 Wi-Fi':['Manage Wi-Fi','管理 Wi-Fi'],'信任目前 Wi-Fi':['Trust current Wi-Fi','信任当前 Wi-Fi'],
+    '連上信任的 Wi-Fi 時自動開啟':['Enable automatically on trusted Wi-Fi','连接受信任的 Wi-Fi 时自动开启'],
+    '查看已儲存與可用 Wi-Fi':['View saved and available networks','查看已保存与可用 Wi-Fi'],
+    '搜尋 Wi-Fi':['Search Wi-Fi','搜索 Wi-Fi'],'排序':['Sort','排序'],'名稱':['Name','名称'],'訊號':['Signal','信号'],
+    '新增信任名稱':['Add a trusted SSID','新增信任名称'],'新增':['Add','新增'],
+    '依 SSID 判斷。限時到期或手動關閉後，下次切換網路才會再次開啟。':['Trust uses the SSID. After expiry or manual shutdown, automatic enabling resumes on the next network change.','依 SSID 判断。限时到期或手动关闭后，下次切换网络才会再次开启。'],
+    '固定 ADB 連接埠':['Fixed ADB port','固定 ADB 端口'],'啟用固定連接埠':['Enable fixed port','启用固定端口'],
+    '1024 至 65535':['1024 to 65535','1024 至 65535'],'套用 TCP 連接埠':['Apply TCP port','应用 TCP 端口'],
+    '停用固定 TCP':['Disable fixed TCP','停用固定 TCP'],
+    '套用會重新啟動 adbd，連線會短暫中斷。':['Applying restarts adbd and briefly interrupts debugging connections.','应用会重新启动 adbd，连接会短暂中断。'],
+    '連接埠':['Port','端口'],'複製位址':['Copy address','复制地址'],'配對':['Pairing','配对'],
+    '開始系統配對':['Open system pairing','开始系统配对'],
+    '在「無線偵錯 → 使用配對碼配對裝置」取得資料後填入。':['Enter the details shown under Wireless debugging → Pair device with pairing code.','在“无线调试 → 使用配对码配对设备”取得信息后填入。'],
+    '配對連接埠':['Pairing port','配对端口'],'六位配對碼':['Six-digit pairing code','六位配对码'],
+    '複製配對指令':['Copy pairing command','复制配对命令'],
+    '純 KSU 版需手動輸入系統配對資料，欄位會在兩分鐘後清除。':['Enter system pairing details manually. These fields clear after two minutes.','纯 KSU 版需手动输入系统配对信息，字段会在两分钟后清除。'],
+    '有線 USB':['USB debugging','有线 USB'],
+    '有信任且已授權的金鑰時自動開啟 ADB':['Enable ADB when a trusted authorized key exists','有信任且已授权的密钥时自动开启 ADB'],
+    '拔除 USB 時自動關閉 ADB':['Disable ADB when USB disconnects','拔除 USB 时自动关闭 ADB'],
+    '接上 USB 時，只要仍有信任且已授權的金鑰，就會開啟偵錯。存取權由 Android 授權視窗決定。':['On USB connection, a trusted authorized key enables debugging. Android authorization controls access.','接上 USB 时，只要仍有信任且已授权的密钥，就会开启调试。访问权由 Android 授权窗口决定。'],
+    '立即開啟 USB ADB':['Enable USB ADB now','立即开启 USB ADB'],'關閉 USB ADB':['Disable USB ADB','关闭 USB ADB'],
+    '已授權的 ADB 主機金鑰':['Authorized ADB host keys','已授权的 ADB 主机密钥'],'重新整理金鑰':['Refresh keys','刷新密钥'],
+    '自動化':['Automation','自动化'],'使用固定 TCP 連接埠模式':['Use fixed TCP port mode','使用固定 TCP 端口模式'],
+    '開機首次解鎖後執行自動化':['Run automation after first unlock','开机首次解锁后执行自动化'],
+    '操作後自動複製 ADB 位址':['Copy ADB address after operations','操作后自动复制 ADB 地址'],
+    '背景每五秒檢查規則，已啟動的限時計時持續執行。':['Background rules run every five seconds. Active timed sessions continue until expiry.','后台每五秒检查规则，已启动的限时计时持续执行。'],
+    '連線診斷':['Connection diagnostics','连接诊断'],'複製診斷報告':['Copy diagnostic report','复制诊断报告'],
+    '最近事件':['Recent events','最近事件'],'關於':['About','关于'],'語言':['Language','语言']
+};
+Object.assign(translations, {
+    'Tailscale ADB 位址':['Tailscale ADB address','Tailscale ADB 地址'],
+    '複製 Tailscale 位址':['Copy Tailscale address','复制 Tailscale 地址'],
+    '已套用信任 Wi-Fi 規則':['Applied trusted Wi-Fi rules','已应用信任 Wi-Fi 规则'],
+    '已新增信任 Wi-Fi':['Added trusted Wi-Fi','已新增信任 Wi-Fi'],
+    '手動開啟 TLS 無線偵錯':['Manually enabled TLS wireless debugging','手动开启 TLS 无线调试'],
+    '限時結束，已關閉 TLS 無線偵錯':['Timer expired, TLS wireless debugging disabled','限时结束，已关闭 TLS 无线调试'],
+    '無線偵錯操作失敗，等待重試':['Wireless debugging operation failed, retry pending','无线调试操作失败，等待重试'],
+    'USB 偵錯操作失敗，等待重試':['USB debugging operation failed, retry pending','USB 调试操作失败，等待重试'],
+    '無線偵錯開關驗證失敗，等待重試':['Wireless debugging verification failed, retry pending','无线调试开关验证失败，等待重试'],
+    'USB 偵錯開關驗證失敗，等待重試':['USB debugging verification failed, retry pending','USB 调试开关验证失败，等待重试'],
+    '正在重試關閉':['Retrying shutdown','正在重试关闭'],
+    '核心不支援限時計時喚醒':['Kernel does not support timer wake locks','内核不支持限时计时唤醒'],
+    '無法開啟 TLS 無線偵錯':['Cannot enable TLS wireless debugging','无法开启 TLS 无线调试'],
+    '目前沒有連線的 Wi-Fi 名稱':['No connected Wi-Fi network name','当前没有连接的 Wi-Fi 名称'],
+    '無線偵錯開關驗證失敗':['Wireless debugging state verification failed','无线调试开关验证失败'],
+    'USB 偵錯開關驗證失敗':['USB debugging state verification failed','USB 调试开关验证失败'],
+    '限時期間維持背景計時，螢幕關閉後仍會關閉偵錯，會增加耗電。':['During timed sessions, a wake lock keeps the timer running with the screen off and increases power use.','限时期间维持后台计时，屏幕关闭后仍会关闭调试，会增加耗电。'],
+    '請從 KernelSU 管理器開啟':['Open this page in KernelSU Manager','请从 KernelSU 管理器打开'],
+    '操作逾時':['Operation timed out','操作超时'],'操作失敗':['Operation failed','操作失败'],
+    '複製失敗，請手動選取文字':['Copy failed. Select the text manually.','复制失败，请手动选择文字'],
+    '已開啟':['Enabled','已开启'],'已關閉':['Disabled','已关闭'],'未設定':['Not set','未设置'],
+    'TLS 無線偵錯 ':['TLS wireless debugging ','TLS 无线调试 '],
+    '\nTLS 連接埠 ':['\nTLS port ','\nTLS 端口 '],
+    '\n傳統 TCP 設定埠 ':['\nLegacy TCP port ','\n传统 TCP 端口 '],
+    '未連線':['Disconnected','未连接'],'\n區域 IP ':['\nLocal IP ','\n局域网 IP '],
+    '\nRoot 可用':['\nRoot available','\nRoot 可用'],' 分 ':[' min ',' 分 '],' 秒':[' sec',' 秒'],
+    '未啟動':['Inactive','未启动'],'目前 Wi-Fi ':['Current Wi-Fi ','当前 Wi-Fi '],
+    '等待可用連線位址':['Waiting for a connection address','等待可用连接地址'],
+    '上次觸發 ':['Last triggered ','上次触发 '],'尚未觸發':['Never triggered','尚未触发'],
+    'USB 偵錯':['USB debugging ','USB 调试'],
+    '背景監測運作中':['Background monitor running','后台监测运行中'],
+    '背景監測未回報':['No recent monitor heartbeat','后台监测未报告'],
+    '尚無事件':['No events yet','尚无事件'],
+    '關閉會中斷 USB 偵錯，繼續？':['Disabling USB debugging disconnects USB ADB. Continue?','关闭会中断 USB 调试，继续？'],
+    '連接埠須介於 1024 至 65535':['Port must be between 1024 and 65535','端口须介于 1024 至 65535'],
+    '將重新啟動 adbd，繼續？':['This restarts adbd. Continue?','将重新启动 adbd，继续？'],
+    '套用會重新啟動 adbd，連線會短暫中斷，繼續？':['Applying restarts adbd and briefly disconnects ADB. Continue?','应用会重新启动 adbd，连接会短暂中断，继续？'],
+    '尚無可用的連線位址':['No connection address available','尚无可用的连接地址'],
+    '無註解':['No comment','无备注'],' ✓ 已信任':[' ✓ Trusted',' ✓ 已信任'],' 設為信任':[' Trust',' 设为信任'],
+    '尚無已授權金鑰':['No authorized host keys','尚无已授权密钥'],
+    '請填入有效連接埠及六位配對碼':['Enter a valid port and six-digit pairing code','请填入有效端口及六位配对码'],
+    '目前連線':['Connected network','当前连接'],'已儲存':['Saved networks','已保存'],'可用網路':['Available networks','可用网络'],
+    '未取得網路清單':['Network list unavailable','未取得网络列表'],
+    '信任所有金鑰':['Trust all keys','信任所有密钥'],'取消所有金鑰信任':['Untrust all keys','取消所有密钥信任'],
+    '返回設定':['Back to settings','返回设置'],
+    '信任 Wi-Fi 自動化':['Trusted Wi-Fi automation','信任 Wi-Fi 自动化'],
+    '僅暫停目前連線':['Pause for this connection','仅暂停当前连接'],'停用自動開啟':['Disable automatic enabling','停用自动开启'],
+    '請先停用固定 TCP 模式，再啟動 TLS 限時計時':['Disable fixed TCP mode before starting a TLS timer','请先停用固定 TCP 模式，再启动 TLS 限时计时']
+});
+function tr(text) {
+    const values=translations[text];
+    if(!values)return text;
+    return document.documentElement.lang==='en'?values[0]:document.documentElement.lang==='zh-CN'?values[1]:text;
+}
+const staticText=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){
+    const node=walker.currentNode, text=node.textContent.trim();
+    if(translations[text])staticText.push({node,text});
+}
+function applyLanguage(locale){
+    const selected=locale==='system'?(navigator.language.startsWith('zh')?(navigator.language.match(/TW|HK|Hant/i)?'zh-Hant':'zh-CN'):'en'):locale;
+    for(const {node,text} of staticText){
+        node.textContent=selected==='en'?translations[text][0]:selected==='zh-CN'?translations[text][1]:text;
+    }
+    document.documentElement.lang=selected;
+    document.getElementById('locale').value=locale;
+}

@@ -1,0 +1,22 @@
+# Generated install packages
+*.zip
+*.apk
+*.apks
+
+# Device data and local verification records
+/backups/
+/test-results/
+/work/
+/UPDATE_SUMMARY_*.md
+*.log
+*.tar
+*.tgz
+*.png
+*.jpg
+*.jpeg
+
+# Local editor and OS files
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db

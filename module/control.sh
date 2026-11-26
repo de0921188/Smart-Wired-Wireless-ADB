@@ -1,0 +1,117 @@
+#!/system/bin/sh
+set -eu
+umask 077
+state=/data/adb/smart_wired_wireless_adb
+mkdir -p "$state"
+if [ "${1:-}" != "--locked" ]; then
+    exec /data/adb/ksu/bin/busybox flock -x "$state/lock" /system/bin/sh "$0" --locked "$@"
+fi
+shift
+read_value() { if [ -f "$state/$1" ]; then cat "$state/$1"; fi; }
+save() {
+    printf '%s\n' "$2" > "$state/$1.new"
+    mv "$state/$1.new" "$state/$1"
+}
+radio() {
+    # Binder shell commands must receive pipe/device FDs, including when our caller logs to a private file.
+    if ! output=$(settings put global adb_wifi_enabled "$1" 2>&1); then
+        printf '%s\n' "$output" >&2
+        save radio_error "$output"
+        log_event '無線偵錯操作失敗，等待重試'
+        return 1
+    fi
+    if [ "$(settings get global adb_wifi_enabled 2>/dev/null)" != "$1" ]; then
+        save radio_error '無線偵錯開關驗證失敗'
+        log_event '無線偵錯開關驗證失敗，等待重試'
+        return 1
+    fi
+    save radio_error ''
+}
+ap() {
+    cmd wifi status 2>/dev/null | sed -n 's/.* BSSID: \([0-9a-fA-F:]\{17\}\),.*/\1/p' | head -1 | tr A-F a-f
+}
+ssid() {
+    cmd wifi status 2>/dev/null | sed -n 's/^Wifi is connected to "\(.*\)"$/\1/p' | head -1
+}
+match_ap() {
+    if [ -n "$trusted" ] && [ "$(ap)" = "$trusted" ]; then echo yes; else echo no; fi
+}
+now=$(date +%s)
+end=$(read_value deadline)
+trusted=$(read_value trusted)
+automatic=$(read_value automatic)
+automatic=${automatic:-1}
+name=$(read_value trusted_name)
+if [ -n "$trusted" ] && [ -z "$name" ] && [ "$(match_ap)" = yes ]; then
+    name=$(ssid)
+    save trusted_name "$name"
+fi
+. "${0%/*}/extra.sh"
+case "$1" in
+    start)
+        tcp=$(getprop service.adb.tcp.port)
+        [ "${tcp:-0}" -le 0 ] || {
+            echo '請先停用固定 TCP 模式，再啟動 TLS 限時計時' >&2
+            exit 1
+        }
+        # Persist the deadline before enabling wireless debugging.
+        minutes=${2:-15}
+        case "$minutes" in 15|60) ;; *) exit 2 ;; esac
+        timer_hold "$((minutes * 60))"
+        save deadline "$((now + minutes * 60))"
+        save timer_boot "$(cat /proc/sys/kernel/random/boot_id)"
+        uptime=$(cut -d. -f1 /proc/uptime)
+        save timer_uptime "$((uptime + minutes * 60))"
+        if ! radio 1; then
+            save deadline 0
+            timer_release
+            echo '無法開啟 TLS 無線偵錯' >&2
+            exit 1
+        fi
+        if [ "${3:-temporary}" = permanent ]; then save automatic 0; fi
+        log_event "已啟動限時 $minutes 分鐘" ;;
+    stop)
+        radio 0
+        timer_release
+        save previous "$network"
+        save deadline 0 ;;
+    trust)
+        current=$(ap)
+        [ -n "$current" ] || { echo '無法辨識目前的 Wi-Fi 存取點' >&2; exit 1; }
+        save trusted "$current"
+        save trusted_name "$(ssid)"
+        save previous pending ;;
+    forget)
+        if [ -n "$trusted" ] && [ "${end:-0}" -eq 0 ]; then radio 0; fi
+        save trusted ''
+        save trusted_name ''
+        save previous no ;;
+    auto_on)
+        save automatic 1
+        save previous pending
+        if [ "${end:-0}" -eq 0 ] && [ "$(match_ap)" = yes ]; then
+            radio 1
+            save previous yes
+        fi ;;
+    auto_off)
+        save automatic 0 ;;
+    tick)
+        if [ "${end:-0}" -gt 0 ]; then
+            if [ "$now" -ge "$end" ]; then
+                radio 0
+                save previous "$network"
+                save deadline 0
+            fi
+        elif [ "$automatic" = 1 ] && [ -n "$trusted" ]; then
+            current=$(match_ap)
+            if [ "$current" != "$(read_value previous)" ]; then
+                if [ "$current" = yes ]; then radio 1; else radio 0; fi
+                save previous "$current"
+            fi
+        fi ;;
+    status)
+        printf '%s\n' "$(settings get global adb_wifi_enabled)" "$(getprop service.adb.tls.port)" "$(getprop service.adb.tcp.port)" "$((end > now ? end - now : 0))" "${name:-${trusted:-—}}" "$automatic" "$(ssid)" ;;
+    pairing)
+        am start --user 0 -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS ;;
+    *) exit 2 ;;
+esac

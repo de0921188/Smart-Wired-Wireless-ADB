@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.prop text eol=lf
+*.html text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+LICENSE text eol=lf
