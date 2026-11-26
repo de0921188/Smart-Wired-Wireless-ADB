@@ -1,6 +1,10 @@
 #!/system/bin/sh
 set -eu
 umask 077
+# Keep shortcut framework calls outside the ADB state lock.
+if [ "${1:-}" = shortcut ]; then
+    exec /system/bin/sh "${0%/*}/shortcut.sh" retry
+fi
 state=/data/adb/smart_wired_wireless_adb
 mkdir -p "$state"
 if [ "${1:-}" != "--locked" ]; then

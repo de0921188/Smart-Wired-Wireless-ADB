@@ -5,6 +5,8 @@ until [ "$(getprop sys.boot_completed)" = 1 ] &&
     sleep 3
 done
 sh "$mod/control.sh" boot
+# Shortcut errors must not stop ADB automation. Locked installs are deferred here.
+sh "$mod/shortcut.sh" auto >/dev/null 2>&1 || true
 while [ ! -e "$mod/disable" ] && [ ! -e "$mod/remove" ]; do
     sh "$mod/control.sh" tick
     sleep 5

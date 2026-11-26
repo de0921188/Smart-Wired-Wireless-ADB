@@ -2,6 +2,8 @@
 *.zip
 *.apk
 *.apks
+*.dex
+*.class
 
 # Device data and local verification records
 /backups/

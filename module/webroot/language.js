@@ -1,4 +1,10 @@
 const translations = {
+    '桌面捷徑':['Home screen shortcut','桌面快捷方式'],
+    '安裝後自動建立；若桌面要求確認，請允許新增。':['Created automatically after installation. Confirm if your launcher asks.','安装后自动创建；若桌面要求确认，请允许添加。'],
+    '建立或更新 WebUI 捷徑':['Create or update WebUI shortcut','创建或更新 WebUI 快捷方式'],
+    '桌面捷徑已建立':['Home screen shortcut is ready','桌面快捷方式已创建'],
+    '請先解鎖手機後再試':['Unlock the phone and try again','请先解锁手机后重试'],
+    '已送出桌面捷徑請求，請依桌面提示確認':['Shortcut requested. Follow your launcher confirmation prompt.','已发送桌面快捷方式请求，请按桌面提示确认'],
     '狀態':['Status','状态'],'無線':['Wireless','无线'],'有線':['USB','有线'],'設定':['Settings','设置'],
     '開啟 ADB':['Enable ADB','开启 ADB'],'關閉 ADB':['Disable ADB','关闭 ADB'],
     '複製 ADB 位址':['Copy ADB address','复制 ADB 地址'],

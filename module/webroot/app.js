@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let sequence=0, busy=false, state={}, address='', tailscaleAddress='', expiry;
-const actions=new Set(['snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing']);
+const actions=new Set(['snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const quote=s=>"'"+String(s).replaceAll("'","'\\''")+"'";
@@ -174,3 +174,13 @@ $('networks').onclick=async()=>{
     }catch(e){$('error').textContent=e.message;}
 };
 $('searchWifi').oninput=renderNetworks;$('sortWifi').onchange=renderNetworks;
+
+$('createShortcut').onclick=async()=>{
+    if(busy)return;
+    busy=true;$('createShortcut').disabled=true;
+    try{
+        const result=await run('shortcut');
+        $('error').textContent=tr(result.includes('STATUS PINNED')?'桌面捷徑已建立':result.includes('STATUS DEFERRED')?'請先解鎖手機後再試':'已送出桌面捷徑請求，請依桌面提示確認');
+    }catch(e){$('error').textContent=e.message;}
+    finally{busy=false;$('createShortcut').disabled=false;}
+};

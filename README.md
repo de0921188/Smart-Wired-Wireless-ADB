@@ -7,8 +7,8 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.2.6 |
-| 版本碼 | 10 |
+| 目前版本 | 0.2.7 |
+| 版本碼 | 11 |
 | 授權 | Apache-2.0 |
 
 目前提供模組原始碼。安裝套件可依下方指令在本機產生。
@@ -20,7 +20,7 @@ WebUI 的操作分為四個分頁。
 | 狀態 | TLS 開關、TLS 埠、TCP 設定埠、Wi-Fi 名稱、區域 IP、Root 狀態、背景心跳、ADB 位址複製、15／60 分鐘限時計時 |
 | 無線 | 多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
 | 有線 | USB 偵錯手動開關、連接時自動開啟、拔除時自動關閉、已授權主機金鑰指紋、個別與批次信任 |
-| 設定 | Wi-Fi 自動化、開機首次解鎖後執行、自動複製位址、固定 TCP 模式、語言與診斷入口 |
+| 設定 | Wi-Fi 自動化、開機首次解鎖後執行、自動複製位址、固定 TCP 模式、桌面 WebUI 捷徑、語言與診斷入口 |
 
 診斷畫面提供背景心跳、實際監聽資訊、最近事件與報告複製。區域 IP 從 wlan0 讀取，Tailscale IP 從 tailscale0 讀取，各自提供 ADB 位址複製按鈕。
 
@@ -30,19 +30,28 @@ WebUI 的操作分為四個分頁。
 
 從原始碼產生安裝套件時，請將 module/ 內的檔案放到 ZIP 根目錄，使 module.prop 位於根層。
 
+桌面捷徑由 Java 原始碼編譯成 DEX，由 Android app_process 執行，無須額外 APK。建置需要 JDK 17 或更新版本、Android SDK Platform 36、Build-Tools 36.0.0。產生的 DEX 需放入安裝 ZIP，原始碼庫不追蹤此建置產物。
+
 Windows PowerShell 可在專案根目錄執行。
 
 ~~~powershell
+$ErrorActionPreference = 'Stop'
+./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.6.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.7.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
 Linux 或 macOS 可在專案根目錄執行。
 
 ~~~sh
+set -e
+mkdir -p work/shortcut/classes work/shortcut/dex module/lib
+javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d work/shortcut/classes shortcut/ShortcutInstaller.java
+"$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
+cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.2.6.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.2.7.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -50,8 +59,12 @@ zip -r ../Smart-Wired-Wireless-ADB-0.2.6.zip module.prop control.sh extra.sh ser
 1. 在 KernelSU 管理器的模組頁選取本機產生的 ZIP。
 2. 確認安裝資訊中的名稱、作者與模組 ID。
 3. 重開機並完成首次解鎖。
-4. 回到管理器，開啟 Smart Wired & Wireless ADB 的 WebUI。
+4. 點選桌面自動建立的 Smart Wired & Wireless ADB 捷徑開啟 WebUI，或從管理器進入。
 5. 在無線頁選擇信任的 Wi-Fi，在有線頁設定需要的 USB 規則。
+
+安裝時會嘗試建立 WebUI 桌面捷徑；手機尚未首次解鎖時，會延至首次解鎖後建立。升級使用固定捷徑 ID 更新名稱、圖示與目標，避免重複新增。支援的管理器套件為 BakaSU、KernelSU 與 KernelSU Next，實際相容性由管理器 WebUI Activity 與桌面捷徑 API 決定。小米 ROM 會為對應管理器允許「建立桌面捷徑」權限（AppOp 10017），已在 BakaSU 與小米桌面驗證自動新增。其他桌面可能要求使用者確認，Android 無法通用保證靜默新增。
+
+手動刪除圖示後，可在 WebUI 設定頁按「建立或更新 WebUI 捷徑」。已送出的自動新增請求會記錄，避免每次開機反覆要求新增；重新安裝或手動操作會重新嘗試。新增失敗不會中止 ADB 自動化，錯誤保存於設定目錄 shortcut_error。卸載會嘗試停用捷徑，桌面可能留下需要手動移除的失效圖示。
 
 開機背景程序會等待 sys.boot_completed 與主要使用者的 RUNNING_UNLOCKED 狀態，再套用自動化。背景每五秒檢查一次規則。關閉「開機首次解鎖後執行自動化」後，手動開啟 WebUI 可啟用本次執行的監測。
 
@@ -107,10 +120,11 @@ adb connect TAILSCALE_IP:ADB_PORT
 | previous、runtime_active、usb_link | 自動化執行狀態 |
 | events、last_trigger、heartbeat | 最近事件、上次觸發與背景心跳 |
 | radio_error、usb_error | 最近操作錯誤 |
+| shortcut_requested、shortcut_status、shortcut_error | 桌面捷徑請求、結果與錯誤 |
 
 日誌最多保留 100 筆事件。本機事件可能包含 Wi-Fi 名稱；WebUI 複製診斷報告時，會遮蔽 SSID、IPv4 與帶括號的 IPv6 位址。
 
-安裝 0.2.6 可從舊 ID adbx_webui 遷移。安裝器會在鎖保護下備份舊設定與模組，於新目錄尚未存在時建立設定副本，保留 Wi-Fi 信任、USB 指紋、偏好和日誌。既有新 ID 設定會繼續使用。舊 ID 模組會停用，於重開機時移除；舊卸載流程會退役，避免移除時干擾新模組。
+安裝 0.2.7 可從舊 ID adbx_webui 遷移。安裝器會在鎖保護下備份舊設定與模組，於新目錄尚未存在時建立設定副本，保留 Wi-Fi 信任、USB 指紋、偏好和日誌。既有新 ID 設定會繼續使用。舊 ID 模組會停用，於重開機時移除；舊卸載流程會退役，避免移除時干擾新模組。
 
 遷移備份位於 /data/adb/smart_wired_wireless_adb-backups。舊設定目錄 /data/adb/adbx_webui 亦保留供回復。遷移程式中的舊 ID 用於辨識既有安裝。
 
@@ -121,6 +135,7 @@ adb connect TAILSCALE_IP:ADB_PORT
 | 現象 | 檢查方式 |
 | --- | --- |
 | 開機後尚未執行自動化 | 完成首次解鎖，確認模組啟用與開機偏好 |
+| 桌面沒有 WebUI 捷徑 | 完成首次解鎖；確認桌面支援新增捷徑與管理器權限，從 WebUI 設定頁重新建立，檢查 shortcut_error |
 | WebUI 顯示讀取失敗 | 從 KernelSU 管理器重新開啟，檢查模組 ID 及錯誤文字 |
 | 限時計時啟動失敗 | 停用固定 TCP，確認核心喚醒鎖介面與錯誤資訊 |
 | 信任 Wi-Fi 未觸發 | 確認目前 SSID、信任清單、自動化開關，以及同一連線的暫停狀態 |
@@ -138,11 +153,12 @@ adb connect TAILSCALE_IP:ADB_PORT
 | 首次解鎖後恢復 | 0.2.4 調整啟動時機後，觀察超過 30 秒維持啟用 |
 | 完整 15 分鐘 | 到期後約四秒關閉，TLS 埠消失，之後 129 秒保持關閉 |
 | ID 遷移 | 0.2.6 已驗證設定與金鑰一致、舊 ID 移除、新路徑狀態查詢成功 |
-| 安裝內容 | 0.2.6 手機上的執行檔與套件原始碼逐檔核對一致 |
+| 安裝內容 | 0.2.7 的執行檔與 DEX 已核對手機現行及待重開機目錄 |
 | 語言與版面 | 三種語言的動態狀態、事件與倒數通過渲染檢查 |
+| 桌面捷徑 | 0.2.7 安裝器、重複建立、桌面點選直達 WebUI 已於 BakaSU／小米桌面實測 |
 | 60 分鐘與跨網 ADB | 持續列為待完成的端到端驗證項目 |
 
-0.2.6 的首次解鎖後背景啟動驗證仍待完成。其他手機、ROM 與核心的相容性可透過實際操作及診斷資訊確認。
+本次捷徑功能以現行已解鎖手機完成驗證；0.2.7 的重新開機及首次解鎖後延遲建立仍待實測。其他手機、ROM 與核心的相容性可透過實際操作及診斷資訊確認。
 
 原始碼配置如下。
 
@@ -150,10 +166,14 @@ adb connect TAILSCALE_IP:ADB_PORT
 .
 ├── README.md
 ├── LICENSE
+├── shortcut/ShortcutInstaller.java
+├── scripts/build-shortcut.ps1
 └── module/
     ├── module.prop
     ├── customize.sh
     ├── migrate.sh
+    ├── shortcut.sh
+    ├── lib/shortcut.dex（建置產物）
     ├── service.sh
     ├── control.sh
     ├── extra.sh
@@ -165,7 +185,7 @@ adb connect TAILSCALE_IP:ADB_PORT
         └── language.js
 ~~~
 
-customize.sh 負責安裝時呼叫遷移；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
+customize.sh 負責安裝時呼叫遷移與建立桌面捷徑；shortcut.sh 管理解鎖判斷、捷徑鎖與重試，ShortcutInstaller.java 使用 Android 捷徑 API 透過管理器開啟 WebUI；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
 
 JavaScript 可使用 Node.js 進行語法檢查。
 
