@@ -7,8 +7,8 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.2.7 |
-| 版本碼 | 11 |
+| 目前版本 | 0.2.8 |
+| 版本碼 | 12 |
 | 授權 | Apache-2.0 |
 
 目前提供模組原始碼。安裝套件可依下方指令在本機產生。
@@ -38,7 +38,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.7.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.8.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -51,7 +51,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.2.7.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.2.8.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -66,7 +66,7 @@ zip -r ../Smart-Wired-Wireless-ADB-0.2.7.zip module.prop control.sh extra.sh ser
 
 手動刪除圖示後，可在 WebUI 設定頁按「建立或更新 WebUI 捷徑」。已送出的自動新增請求會記錄，避免每次開機反覆要求新增；重新安裝或手動操作會重新嘗試。新增失敗不會中止 ADB 自動化，錯誤保存於設定目錄 shortcut_error。卸載會嘗試停用捷徑，桌面可能留下需要手動移除的失效圖示。
 
-開機背景程序會等待 sys.boot_completed 與主要使用者的 RUNNING_UNLOCKED 狀態，再套用自動化。背景每五秒檢查一次規則。關閉「開機首次解鎖後執行自動化」後，手動開啟 WebUI 可啟用本次執行的監測。
+開機背景程序會等待 sys.boot_completed 與主要使用者的 RUNNING_UNLOCKED 狀態，再套用自動化。背景每五秒檢查一次規則。關閉「開機首次解鎖後執行自動化」後，仍可查看狀態或診斷；按首頁「開始本次監測」才會啟用規則。
 
 TLS 無線偵錯與固定 TCP 分別由系統開關與 adbd 連接埠設定管理。
 
@@ -93,7 +93,7 @@ adb connect PHONE_IP:5555
 
 信任 Wi-Fi 依 SSID 名稱比對，可從目前連線、網路清單或手動輸入新增。背景偵測到網路變更時，會依信任規則開啟或關閉 TLS 偵錯。變更信任清單或重新啟用自動化，也會重新評估目前網路。
 
-限時計時提供 15 與 60 分鐘。啟動前，先在無線頁停用固定 TCP。可以選擇暫停目前連線的信任自動化，或停用自動開啟。到期或手動關閉後，目前同一連線會保持暫停，之後切換網路時重新判斷規則。限時計時管理 TLS 開關，固定 TCP 的開關由無線頁管理。
+限時計時提供 15 與 60 分鐘。固定 TCP 啟用時，按開始計時會詢問是否切換；反向切換也會要求確認。可以選擇暫停目前連線的信任自動化，或停用自動開啟。到期或手動關閉後，目前同一連線會保持暫停，之後切換網路時重新判斷規則。限時計時管理 TLS 開關，固定 TCP 的開關由無線頁管理。
 
 計時使用裝置 uptime 與 boot ID，期限保存於設定目錄。重開機會讓原有工作階段進入關閉處理，於首次解鎖後由背景程序執行。計時期間會持有具核心逾時上限的喚醒鎖，使螢幕關閉後仍可繼續執行，並增加耗電。到期會釋放喚醒鎖，實際動作可能有約一個背景檢查週期的延遲。
 
@@ -144,21 +144,26 @@ adb connect TAILSCALE_IP:ADB_PORT
 | Tailscale 連線逾時 | 確認兩端 Tailnet 狀態、路由、ACL 與 ADB 監聽埠 |
 | 開關被重新改動 | 檢查其他 ADB 自動化工具或系統設定是否同時控制偵錯 |
 
-實機驗證記錄以 2026-11-26、Xiaomi 17 Ultra、Android 16 為基礎。
+0.2.8 首頁顯示最近一次 TLS 操作原因及各通道的監聽狀態。首頁可一鍵複製完整的 adb connect 指令。連線位址須由 adbd 實際監聽才可複製；同時可用時優先使用固定 TCP。暫停僅針對目前 Wi-Fi 連線的 TLS 規則；支援的裝置也比對 Wi-Fi 介面索引、路由標記與 carrier_changes 次數以辨識快速重連。未提供計數時，以可觀察到的斷線及 SSID 變化判斷。診斷分享預設只包含版本、狀態、連接埠與錯誤碼，勾選位址或監聽明細後才會加入預覽。
+
+實機驗證於 2026-11-26 至 2026-11-27，以 Xiaomi 17 Ultra、Android 16、BakaSU 與小米桌面進行。
 
 | 項目 | 驗證結果 |
 | --- | --- |
-| Wi-Fi 重連 | 重新連上信任網路後，自動開啟 TLS |
-| USB 實體拔插 | 拔除後關閉、插回後開啟 |
-| 首次解鎖後恢復 | 0.2.4 調整啟動時機後，觀察超過 30 秒維持啟用 |
-| 完整 15 分鐘 | 到期後約四秒關閉，TLS 埠消失，之後 129 秒保持關閉 |
-| ID 遷移 | 0.2.6 已驗證設定與金鑰一致、舊 ID 移除、新路徑狀態查詢成功 |
-| 安裝內容 | 0.2.7 的執行檔與 DEX 已核對手機現行及待重開機目錄 |
-| 語言與版面 | 三種語言的動態狀態、事件與倒數通過渲染檢查 |
-| 桌面捷徑 | 0.2.7 安裝器、重複建立、桌面點選直達 WebUI 已於 BakaSU／小米桌面實測 |
-| 60 分鐘與跨網 ADB | 持續列為待完成的端到端驗證項目 |
+| 舊模組隔離 | LSPosed ADB_X enabled=0、舊 KSU 輔助停用，重開後本次舊掛鉤載入紀錄 0 筆 |
+| 獨立開機恢復 | 首次解鎖後觀察 38 秒，四次取樣心跳、信任規則及 TLS／TCP 監聽正常 |
+| 隔離完整 15 分鐘 | 第 901 秒 TLS 關閉、adbd 無網路監聽，六秒後仍關閉，之後還原原連線設定 |
+| 完整 60 分鐘 | 第 3600 秒關閉，六秒後仍關閉。此測試當時舊 LSPosed 模組仍啟用，隔離後尚未重跑 60 分鐘 |
+| Wi-Fi 重連 | 確認實際斷線後重連信任網路，自動開啟 TLS |
+| USB 實體拔插 | 拔除後關閉、插回後開啟，電腦重新取得 USB shell |
+| 模式切換 | TCP／限時 TLS 雙向切換通過，計時中直接開 TCP 的請求被拒絕 |
+| WebUI | 12 項瀏覽器斷言涵蓋實際監聽位址、一鍵指令、輸入焦點、診斷預覽與確認切換，使用模擬管理器橋接；手機畫面已核對可見狀態 |
+| 異常及快速重連 | 手機隔離測試涵蓋只讀快照、暫停、同名網路連線變更、查詢失敗、斷線及停用 USB 規則 |
+| 安裝內容 | 0.2.8 手機現行及待重開機目錄各 12 個執行檔與 ZIP 核對一致 |
+| 桌面捷徑 | 0.2.7 已實測自動建立、重複更新及直達 WebUI，0.2.8 已確認原捷徑仍有效 |
+| ID 遷移 | 0.2.6 已驗證設定與金鑰保留、舊 ID 移除與新路徑查詢 |
 
-本次捷徑功能以現行已解鎖手機完成驗證；0.2.7 的重新開機及首次解鎖後延遲建立仍待實測。其他手機、ROM 與核心的相容性可透過實際操作及診斷資訊確認。
+尚待完成的驗證包含隔離後完整 60 分鐘、Tailscale 跨網 ADB 端到端連線，以及其他手機、ROM、核心、管理器與桌面。鎖定安裝後首次解鎖補建新捷徑仍需另測。
 
 原始碼配置如下。
 

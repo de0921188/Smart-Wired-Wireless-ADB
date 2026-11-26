@@ -46,21 +46,21 @@ trusted=$(read_value trusted)
 automatic=$(read_value automatic)
 automatic=${automatic:-1}
 name=$(read_value trusted_name)
-if [ -n "$trusted" ] && [ -z "$name" ] && [ "$(match_ap)" = yes ]; then
+if [ "$1" = boot ] && [ -n "$trusted" ] && [ -z "$name" ] && [ "$(match_ap)" = yes ]; then
     name=$(ssid)
     save trusted_name "$name"
 fi
 . "${0%/*}/extra.sh"
 case "$1" in
     start)
-        tcp=$(getprop service.adb.tcp.port)
-        [ "${tcp:-0}" -le 0 ] || {
-            echo '請先停用固定 TCP 模式，再啟動 TLS 限時計時' >&2
-            exit 1
-        }
-        # Persist the deadline before enabling wireless debugging.
         minutes=${2:-15}
         case "$minutes" in 15|60) ;; *) exit 2 ;; esac
+        tcp=$(getprop service.adb.tcp.port)
+        if [ "${tcp:-0}" -gt 0 ]; then
+            [ "${4:-}" = switch ] || { echo '請先停用固定 TCP 模式，再啟動 TLS 限時計時' >&2; exit 1; }
+            [ -w /sys/power/wake_lock ] || exit 1
+            tcp_set 0
+        fi
         timer_hold "$((minutes * 60))"
         save deadline "$((now + minutes * 60))"
         save timer_boot "$(cat /proc/sys/kernel/random/boot_id)"
@@ -73,11 +73,13 @@ case "$1" in
             exit 1
         fi
         if [ "${3:-temporary}" = permanent ]; then save automatic 0; fi
+        save reason timed
         log_event "已啟動限時 $minutes 分鐘" ;;
     stop)
         radio 0
         timer_release
-        save previous "$network"
+        pause_link
+        save reason paused
         save deadline 0 ;;
     trust)
         current=$(ap)

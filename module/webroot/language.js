@@ -90,6 +90,81 @@ Object.assign(translations, {
     '僅暫停目前連線':['Pause for this connection','仅暂停当前连接'],'停用自動開啟':['Disable automatic enabling','停用自动开启'],
     '請先停用固定 TCP 模式，再啟動 TLS 限時計時':['Disable fixed TCP mode before starting a TLS timer','请先停用固定 TCP 模式，再启动 TLS 限时计时']
 });
+Object.assign(translations,{
+  "開始本次監測": [
+    "Start monitoring",
+    "开始本次监测"
+  ],
+  "關閉 TLS 並暫停到重連": [
+    "Pause TLS until reconnect",
+    "关闭 TLS 并暂停到重连"
+  ],
+  "包含連線位址": [
+    "Include connection addresses",
+    "包含连接地址"
+  ],
+  "包含監聽明細": [
+    "Include listener details",
+    "包含监听明细"
+  ],
+  "監聽中": [
+    "Listening",
+    "监听中"
+  ],
+  "等待監聽": [
+    "Waiting for listener",
+    "等待监听"
+  ],
+  "未監聽": [
+    "Not listening",
+    "未监听"
+  ],
+  "尚無觸發紀錄": [
+    "No recorded trigger",
+    "尚无触发记录"
+  ],
+  "手動開啟": [
+    "Manually enabled",
+    "手动开启"
+  ],
+  "信任 Wi-Fi 自動開啟": [
+    "Enabled on trusted Wi-Fi",
+    "信任 Wi-Fi 自动开启"
+  ],
+  "已離開信任 Wi-Fi": [
+    "Outside trusted Wi-Fi",
+    "已离开信任 Wi-Fi"
+  ],
+  "計時到期，等待重連": [
+    "Timer expired; waiting for reconnect",
+    "计时到期，等待重连"
+  ],
+  "已暫停到重連": [
+    "Paused until reconnect",
+    "已暂停到重连"
+  ],
+  "限時開啟": [
+    "Timer active",
+    "限时开启"
+  ],
+  "已切換固定 TCP": [
+    "Switched to fixed TCP",
+    "已切换固定 TCP"
+  ],
+  "結束限時並切換固定 TCP？": [
+    "End timer and switch to fixed TCP?",
+    "结束限时并切换固定 TCP？"
+  ]
+});
+translations['停用固定 TCP 並開始限時？']=['Disable fixed TCP and start the timer?','停用固定 TCP 并开始限时？'];
+Object.assign(translations,{
+    '複製連線指令':['Copy connect command','复制连接命令'],
+    '正在套用上一個操作':['Applying the previous action','正在应用上一个操作'],
+    '本次監測已暫停':['Monitoring paused for this session','本次监测已暂停'],
+    '未能讀取 Wi-Fi':['Wi-Fi state unavailable','无法读取 Wi-Fi'],
+    TCP_LISTENER_TIMEOUT:['TCP listener timed out','等待 TCP 监听超时'],
+    TIMER_ACTIVE:['End the active timer before enabling fixed TCP','请先结束限时再开启固定 TCP']
+});
 function tr(text) {
     const values=translations[text];
     if(!values)return text;
@@ -103,6 +178,8 @@ while(walker.nextNode()){
 }
 function applyLanguage(locale){
     const selected=locale==='system'?(navigator.language.startsWith('zh')?(navigator.language.match(/TW|HK|Hant/i)?'zh-Hant':'zh-CN'):'en'):locale;
+    if(applyLanguage.previous===locale)return;
+    applyLanguage.previous=locale;
     for(const {node,text} of staticText){
         node.textContent=selected==='en'?translations[text][0]:selected==='zh-CN'?translations[text][1]:text;
     }

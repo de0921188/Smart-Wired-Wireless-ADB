@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let sequence=0, busy=false, state={}, address='', tailscaleAddress='', expiry;
-const actions=new Set(['snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
+const actions=new Set(['resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const quote=s=>"'"+String(s).replaceAll("'","'\\''")+"'";
@@ -29,13 +29,24 @@ function render() {
     applyLanguage(state.locale || 'system');
     const on=s=>s==='1'?tr('已開啟'):tr('已關閉');
     const port=p=>Number(p)>0?p:tr('未設定');
-    address=state.ip&&(Number(state.tcp)>0||Number(state.tls)>0)?state.ip+':'+(Number(state.tcp)>0?state.tcp:state.tls):'';
-    tailscaleAddress=state.tailscale_ip&&(Number(state.tcp)>0||Number(state.tls)>0)?state.tailscale_ip+':'+(Number(state.tcp)>0?state.tcp:state.tls):'';
-    $('summary').textContent=tr('TLS 無線偵錯 ')+on(state.wifi)+tr('\nTLS 連接埠 ')+port(state.tls)+tr('\n傳統 TCP 設定埠 ')+port(state.tcp)+'\nWi-Fi '+(state.current||tr('未連線'))+tr('\n區域 IP ')+(state.ip||'—')+tr('\nRoot 可用');
-    $('remaining').textContent=Number(state.remaining)>0?Math.floor(state.remaining/60)+tr(' 分 ')+state.remaining%60+tr(' 秒'):Number(state.timer_active)>0?tr('正在重試關閉'):tr('未啟動');
+    const ports=(state.ports||'').split(/\s+/);
+    const ready=p=>Number(p)>0 && ports.includes(p);
+    const active=ready(state.tcp)?state.tcp:state.wifi==='1'&&ready(state.tls)?state.tls:'';
+    address=active&&state.ip?state.ip+':'+active:'';
+    tailscaleAddress=active&&state.tailscale_ip?state.tailscale_ip+':'+active:'';
+    $('copyConnect').hidden=!address;
+    $('resumeMonitor').hidden=state.runtime!=='0';
+    $('why').textContent=tr(reasonText[state.reason]||'尚無觸發紀錄')+' · TCP '+(ready(state.tcp)?tr('監聽中'):Number(state.tcp)>0?tr('等待監聽'):tr('已關閉'))+' · TLS '+(ready(state.tls)?tr('監聽中'):tr('未監聽'));
+    $('summary').textContent=tr('TLS 無線偵錯 ')+on(state.wifi)+tr('\nTLS 連接埠 ')+port(state.tls)+tr('\n傳統 TCP 設定埠 ')+port(state.tcp)+'\nWi-Fi '+(state.current||tr(state.link_state==='unknown'?'未能讀取 Wi-Fi':'未連線'))+tr('\n區域 IP ')+(state.ip||'—')+tr('\nRoot 可用');
+    drawRemaining();
     $('current').textContent=tr('目前 Wi-Fi ')+(state.current||tr('未連線'));
-    $('trusted').replaceChildren();
-    for(const ssid of (state.trusted||'').split('\n').filter(Boolean)) $('trusted').append(button(ssid+' ×',()=>update('remove_ssid',encode(ssid))));
+    if($('trusted').dataset.value!==state.trusted){
+        $('trusted').dataset.value=state.trusted;
+        $('trusted').replaceChildren();
+        for(const ssid of (state.trusted||'').split('\n').filter(Boolean)){
+            $('trusted').append(button(ssid+' ×',()=>update('remove_ssid',encode(ssid))));
+        }
+    }
     document.querySelectorAll('[data-setting]').forEach(i=>i.checked=state[i.dataset.setting]==='1');
     $('address').textContent=address||tr('等待可用連線位址');
     $('wirelessAddress').textContent=address||tr('等待可用連線位址');
@@ -45,28 +56,69 @@ function render() {
     $('settingsTcp').checked=Number(state.tcp)>0;
     $('lastTrigger').textContent=state.last_trigger?tr('上次觸發 ')+state.last_trigger:tr('尚未觸發');
     $('usbStatus').textContent=tr('USB 偵錯')+on(state.usb);
-    $('health').textContent=Date.now()/1000-Number(state.heartbeat)<20?tr('背景監測運作中'):tr('背景監測未回報');
-    $('report').textContent=state.model+' / Android '+state.android+'\n'+$('summary').textContent+'\nTailscale '+(state.tailscale_ip||tr('未連線'))+'\n\n'+state.listener;
+    $('health').textContent=state.runtime==='0'?tr('本次監測已暫停'):Date.now()/1000-Number(state.heartbeat)<20?tr('背景監測運作中'):tr('背景監測未回報');
+    $('report').textContent=shareableReport();
     $('events').textContent=state.events?state.events.split('\n').map(line=>{
         const event=line.match(/^(\d\d-\d\d \d\d:\d\d:\d\d) (.*)$/);
         return event?event[1]+' '+tr(event[2]):line;
     }).join('\n'):tr('尚無事件');
 }
-async function update(action,...args) {
-    if(busy)return;busy=true;
-    const controls=document.querySelectorAll('button,input,select');controls.forEach(c=>c.disabled=true);
+const reasonText={manual:'手動開啟',trusted:'信任 Wi-Fi 自動開啟',outside:'已離開信任 Wi-Fi',expired:'計時到期，等待重連',paused:'已暫停到重連',timed:'限時開啟',switched:'已切換固定 TCP'};
+let epoch=0, reading=false, sampled=0;
+function drawRemaining(){
+    const left=Math.max(0,Number(state.remaining||0)-Math.floor((performance.now()-sampled)/1000));
+    $('remaining').textContent=left?Math.floor(left/60)+tr(' 分 ')+left%60+tr(' 秒'):Number(state.timer_active)>0?tr('正在重試關閉'):tr('未啟動');
+}
+async function refresh(){
+    const current=++epoch;
+    const fields=decode((await run('snapshot_ui')).trim()).split('\0');
+    const next={};
+    for(let i=0;i+1<fields.length;i+=2)next[fields[i]]=fields[i+1];
+    if(!$('diagnostics').hidden)Object.assign(next,records(await run('diagnostics')));
+    if(current!==epoch)return;
+    state=next;sampled=performance.now();render();
+    if(state.automation_error||state.tcp_error)$('error').textContent=tr(state.automation_error||state.tcp_error);
+}
+async function update(action,...args){
+    if(!action){
+        if(reading||busy)return;
+        reading=true;
+        try{await refresh();}catch(e){$('error').textContent=e.message;}finally{reading=false;}
+        return;
+    }
+    if(busy){
+        $('error').textContent=tr('正在套用上一個操作');
+        return;
+    }
+    busy=true;++epoch;
+    const control=document.activeElement;
+    if(control?.matches('button,input,select'))control.disabled=true;
     try{
-        if(action)await run(action,...args);
-        state=records(await run('snapshot'));render();
-        if(action&&state.auto_copy==='1'&&address)copy(address);
-        $('error').textContent=state.automation_error?tr(state.automation_error):'';
-    }catch(e){$('error').textContent=e.message;}
-    finally{busy=false;controls.forEach(c=>c.disabled=false);}
+        await run(action,...args);
+        await refresh();
+        if(['enable','start','tcp'].includes(action)&&state.auto_copy==='1'&&address)copy(address);
+        $('error').textContent=state.automation_error||state.tcp_error||'';
+    }catch(e){$('error').textContent=e.message;try{await refresh();}catch{}}
+    finally{busy=false;if(control?.matches('button,input,select'))control.disabled=false;}
+}
+function switchTcp(port){
+    let mode='';
+    if(port>0&&Number(state.timer_active)>0){
+        if(!confirm(tr('結束限時並切換固定 TCP？'))){render();return;}
+        mode='switch';
+    }else if(!confirm(tr('將重新啟動 adbd，繼續？'))){render();return;}
+    update('tcp',String(port),mode);
 }
 document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>{
     if(b.dataset.call==='usb'&&b.dataset.arg==='0'&&!confirm(tr('關閉會中斷 USB 偵錯，繼續？')))return;
     const args=b.dataset.arg?[b.dataset.arg]:[];
-    if(b.dataset.call==='start')args.push($('timerPause').value);
+    if(b.dataset.call==='start'){
+        args.push($('timerPause').value);
+        if(Number(state.tcp)>0){
+            if(!confirm(tr('停用固定 TCP 並開始限時？')))return;
+            args.push('switch');
+        }
+    }
     update(b.dataset.call,...args);
 });
 document.querySelectorAll('[data-setting]').forEach(i=>i.onchange=()=>update('config',i.dataset.setting,i.checked?'1':'0'));
@@ -76,7 +128,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
     if(b.dataset.page==='wired')loadKeys();window.scrollTo(0,0);
 });
 $('openDiagnostics').onclick=()=>{
-    document.querySelectorAll('main').forEach(p=>p.hidden=p.id!=='diagnostics');window.scrollTo(0,0);
+    document.querySelectorAll('main').forEach(p=>p.hidden=p.id!=='diagnostics');update();window.scrollTo(0,0);
 };
 $('backSettings').onclick=()=>{
     document.querySelectorAll('main').forEach(p=>p.hidden=p.id!=='settings');window.scrollTo(0,0);
@@ -84,20 +136,20 @@ $('backSettings').onclick=()=>{
 $('applyPort').onclick=()=>{
     const port=Number($('port').value);
     if(!Number.isInteger(port)||port<1024||port>65535){$('error').textContent=tr('連接埠須介於 1024 至 65535');return;}
-    if(confirm(tr('將重新啟動 adbd，繼續？')))update('tcp',String(port));
+    switchTcp(port);
 };
 $('fixedPort').onchange=()=>{
     const enable=$('fixedPort').checked;
-    if(!confirm(tr('套用會重新啟動 adbd，連線會短暫中斷，繼續？'))){
-        $('fixedPort').checked=Number(state.tcp)>0;
-        return;
-    }
     const port=enable?Number($('port').value):0;
     if(enable&&(!Number.isInteger(port)||port<1024||port>65535)){
         $('fixedPort').checked=Number(state.tcp)>0;
         $('error').textContent=tr('連接埠須介於 1024 至 65535');return;
     }
-    update('tcp',String(port));
+    switchTcp(port);
+};
+$('copyConnect').onclick=()=>{
+    try{if(address)copy('adb connect '+address);}
+    catch(e){$('error').textContent=e.message;}
 };
 $('copyWirelessAddress').onclick=()=>{
     try{if(!address)throw Error(tr('尚無可用的連線位址'));copy(address);}
@@ -112,10 +164,12 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    let text=$('report').textContent;
-    if(state.current)text=text.replaceAll(state.current,'[SSID]');
-    return text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/\[[0-9a-f:]+(?:%[^\]]+)?\]/gi,'[IPv6]');
+    const lines=['Smart Wired & Wireless ADB 0.2.8','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    if($('includeAddress').checked)lines.push(address,tailscaleAddress);
+    if($('includeListeners').checked)lines.push(state.listener||'—');
+    return lines.filter(Boolean).join('\n');
 }
+for(const id of ['includeAddress','includeListeners'])$(id).onchange=()=>{$('report').textContent=shareableReport();};
 for(const [id,source] of [['copyAddress',()=>address],['copyReport',shareableReport]]) $(id).onclick=()=>{try{copy(source());}catch(e){$('error').textContent=e.message;}};
 $('addSsid').onclick=()=>{const s=$('ssidInput').value;if(s&&!s.includes('\n'))update('add_ssid',encode(s));};
 async function loadKeys(){
@@ -138,6 +192,7 @@ $('copyPair').onclick=()=>{
     try{copy('adb pair '+state.ip+':'+port+' '+code);}catch(e){$('error').textContent=e.message;}
 };
 for(const id of ['pairPort','pairCode'])$(id).oninput=()=>{clearTimeout(expiry);expiry=setTimeout(()=>{$('pairPort').value='';$('pairCode').value='';},120000);};
+setInterval(()=>{if(!document.hidden)drawRemaining();},1000);
 update();setInterval(()=>{if(!document.hidden)update();},5000);
 $('locale').onchange=()=>update('config','locale',$('locale').value);
 let networks=[];

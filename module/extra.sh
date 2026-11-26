@@ -34,13 +34,57 @@ usb_set() {
     save usb_error ''
     log_event "USB=$1"
 }
-tcp_set() {
-    setprop service.adb.tcp.port "$1"
-    setprop ctl.restart adbd
-    save tcp_port "$1"
-    log_event "TCP=$1"
+# Match the local port and owner, not another process on the same port.
+adb_ports() {
+    daemon=$(pidof adbd 2>/dev/null) || return 0
+    daemon=${daemon%% *}
+    if [ -r "/proc/$daemon/net/tcp" ] && [ -r "/proc/$daemon/fd" ]; then
+        # Match the daemon's socket inodes with IPv4/IPv6 LISTEN rows.
+        ls -l "/proc/$daemon/fd" 2>/dev/null | /data/adb/ksu/bin/busybox awk '
+            FILENAME=="-" && /socket:\[/ {gsub(/[^0-9]/,"",$NF); owned[$NF]=1; next}
+            $4=="0A" && $10 in owned {
+                split($2,a,":"); print ("0x" a[2])+0
+            }' - "/proc/$daemon/net/tcp" "/proc/$daemon/net/tcp6" 2>/dev/null && return 0
+    fi
+    ss -ltnp 2>/dev/null | awk '/"adbd"/ {n=split($4,p,":"); print p[n]}'
 }
-network=$(ssid)
+port_open() { adb_ports | grep -Fxq -- "$1"; }
+tcp_set() {
+    old=$(getprop service.adb.tcp.port)
+    case "$old" in ''|-1) old=0 ;; esac
+    if [ "$old" != "$1" ] || { [ "$1" != 0 ] && ! port_open "$1"; }; then
+        setprop service.adb.tcp.port "$1"
+        setprop ctl.restart adbd
+        attempts=0
+        while [ "$attempts" -lt 6 ]; do
+            if [ "$1" = 0 ]; then
+                if ! port_open "$old"; then break; fi
+            elif port_open "$1"; then break
+            fi
+            sleep 1
+            attempts=$((attempts + 1))
+        done
+        if [ "$attempts" = 6 ]; then
+            save tcp_error TCP_LISTENER_TIMEOUT
+            echo TCP_LISTENER_TIMEOUT >&2
+            return 1
+        fi
+    fi
+    save tcp_error ''
+    save tcp_port "$1"
+}
+wifi_status=$(cmd wifi status 2>/dev/null || true)
+network=$(printf '%s\n' "$wifi_status" | sed -n 's/^Wifi is connected to "\(.*\)"$/\1/p' | head -1)
+link_state=unknown
+if [ -n "$network" ]; then link_state=connected
+elif printf '%s\n' "$wifi_status" | grep -Eq '^Wifi is (disabled|not connected|disconnected)'; then link_state=disconnected
+fi
+carrier=$(cat /sys/class/net/wlan0/carrier_changes 2>/dev/null || true)
+interface_id=$(cat /sys/class/net/wlan0/ifindex 2>/dev/null || true)
+network_mark=$(ip rule show 2>/dev/null | awk '/fwmark/ && /lookup wlan0/ && !/fwmark 0x0\// {for(i=1;i<NF;i++) if($i=="fwmark"){print $(i+1);exit}}')
+session="$link_state:$interface_id:$network_mark:$carrier:$network"
+remember_link() { save previous "$network"; save link_session "$session"; }
+pause_link() { remember_link; save paused_session "$session"; }
 end=${end:-0}
 if [ "$end" -gt 0 ] && [ -n "$(read_value timer_boot)" ]; then
     if [ "$(read_value timer_boot)" != "$(cat /proc/sys/kernel/random/boot_id)" ]; then
@@ -51,7 +95,7 @@ if [ "$end" -gt 0 ] && [ -n "$(read_value timer_boot)" ]; then
     fi
 fi
 # Convert the original single access-point rule only when its identity is known.
-if [ ! -e "$state/ssids" ] && [ -n "$trusted" ] && [ "$(ap)" = "$trusted" ] && [ -n "$network" ]; then
+if [ "$1" = boot ] && [ ! -e "$state/ssids" ] && [ -n "$trusted" ] && [ "$(ap)" = "$trusted" ] && [ -n "$network" ]; then
     save ssids "$network"
 fi
 setting() { value=$(read_value "$1"); printf '%s' "${value:-$2}"; }
@@ -60,16 +104,23 @@ case "$1" in
         timer_release
         exit ;;
     boot)
+        save paused_session ""
         save previous pending
         save runtime_active "$(setting boot_start 1)"
         if [ "$(setting boot_start 1)" = 1 ] && [ -n "$(read_value tcp_port)" ]; then
             tcp_set "$(read_value tcp_port)"
         fi
         exit ;;
+    resume_monitor)
+        save runtime_active 1
+        save previous pending
+        exit ;;
     enable)
         save deadline 0
         timer_release
         radio 1
+        save paused_session ""
+        save reason manual
         log_event '手動開啟 TLS 無線偵錯'
         exit ;;
     add_ssid)
@@ -107,6 +158,14 @@ case "$1" in
     tcp)
         case "${2:-}" in ''|*[!0-9]*) exit 2 ;; esac
         [ "$2" -eq 0 ] || { [ "$2" -ge 1024 ] && [ "$2" -le 65535 ]; }
+        if [ "$2" != 0 ] && [ "$end" -gt 0 ]; then
+            [ "${3:-}" = switch ] || { echo TIMER_ACTIVE >&2; exit 1; }
+            radio 0
+            timer_release
+            save deadline 0
+            pause_link
+            save reason switched
+        fi
         tcp_set "$2"
         exit ;;
     usb)
@@ -152,31 +211,46 @@ case "$1" in
         printf '\n'
         cmd wifi list-scan-results
         exit ;;
-    snapshot)
-        if [ "$(setting runtime_active 1)" = 0 ]; then
-            save runtime_active 1
-            save previous pending
+    diagnostics)
+        emit events "$(read_value events)"
+        emit listener "$(ss -ltnp 2>/dev/null | awk '/"adbd"/ {print $4}')"
+        exit ;;
+    snapshot|snapshot_ui)
+        if [ "$1" = snapshot_ui ]; then
+            emit() { printf '%s\000%s\000' "$1" "$2"; }
         fi
+        {
+        emit runtime "$(setting runtime_active 1)"
+        emit reason "$(setting reason unknown)"
+        emit link_state "$link_state"
+        emit ports "$(adb_ports)"
+        emit tcp_error "$(read_value tcp_error)"
         emit locale "$(setting locale system)"
-        emit wifi "$(settings get global adb_wifi_enabled 2>/dev/null)"
-        emit usb "$(settings get global adb_enabled 2>/dev/null)"
+        globals=$(settings list global 2>/dev/null | awk -F= '$1=="adb_wifi_enabled" || $1=="adb_enabled"')
+        emit wifi "$(printf '%s\n' "$globals" | sed -n 's/^adb_wifi_enabled=//p')"
+        emit usb "$(printf '%s\n' "$globals" | sed -n 's/^adb_enabled=//p')"
+
         emit tls "$(getprop service.adb.tls.port)"
         emit tcp "$(getprop service.adb.tcp.port)"
         emit current "$network"
         emit trusted "$(read_value ssids)"
         emit remaining "$((end > now ? end - now : 0))"
         emit timer_active "$(read_value deadline)"
-        emit automation_error "$(read_value radio_error)$(read_value usb_error)"
+        radio_issue=$(read_value radio_error)
+        usb_issue=$(read_value usb_error)
+        emit automation_error "$radio_issue$usb_issue"
+        if [ -n "$radio_issue" ]; then emit radio_failed 1; fi
+        if [ -n "$usb_issue" ]; then emit usb_failed 1; fi
         for item in automatic boot_start auto_copy; do emit "$item" "$(setting "$item" 1)"; done
         for item in usb_auto_on usb_auto_off; do emit "$item" "$(setting "$item" 0)"; done
         emit ip "$(ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1)"
         emit tailscale_ip "$(ip -4 -o addr show tailscale0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
         emit heartbeat "$(read_value heartbeat)"
-        emit events "$(read_value events)"
         emit last_trigger "$(read_value last_trigger)"
         emit model "$(getprop ro.product.model)"
         emit android "$(getprop ro.build.version.release)"
-        emit listener "$(ss -ltn 2>/dev/null)"
+        } | if [ "$1" = snapshot_ui ]; then /data/adb/ksu/bin/busybox base64 -w 0; else cat; fi
+
         exit ;;
     tick)
         save heartbeat "$now"
@@ -184,21 +258,25 @@ case "$1" in
                 if [ "$now" -ge "$end" ]; then
                     radio 0
                     timer_release
-                    save previous "$network"
+                    pause_link
+                    save reason expired
                     save deadline 0
                     log_event '限時結束，已關閉 TLS 無線偵錯'
                 else
                     timer_hold "$((end - now))"
                 fi
         elif [ "$(setting runtime_active 1)" = 1 ]; then
-            if [ "$automatic" = 1 ] && [ "$network" != "$(read_value previous)" ]; then
-                if trusted_now; then radio 1; else radio 0; fi
-                save previous "$network"
+            if [ "$automatic" = 1 ] && [ "$link_state" != unknown ] &&
+                [ "$session" != "$(read_value paused_session)" ] &&
+                { [ "$session" != "$(read_value link_session)" ] || [ "$network" != "$(read_value previous)" ]; }; then
+                if trusted_now; then radio 1; save reason trusted; else radio 0; save reason outside; fi
+                remember_link
+                save paused_session ""
                 save last_trigger "$(date '+%m-%d %H:%M:%S') $network"
                 log_event '已套用信任 Wi-Fi 規則'
             fi
         fi
-        if [ "$(setting runtime_active 1)" = 1 ]; then
+        if [ "$(setting runtime_active 1)" = 1 ] && { [ "$(setting usb_auto_on 0)" = 1 ] || [ "$(setting usb_auto_off 0)" = 1 ]; }; then
             # Use the USB manager's physical link state, independent of ADB mode.
             link=$(dumpsys usb 2>/dev/null | awk '/^[[:space:]]*(connected|mConnected)=/ {sub(/.*=/,""); gsub(/[[:space:]]/,""); print; exit}')
             if [ -n "$link" ] && [ "$link" != "$(read_value usb_link)" ]; then
