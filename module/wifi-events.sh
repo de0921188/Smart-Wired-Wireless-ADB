@@ -5,8 +5,9 @@ mkdir -p "$state"
 if [ "${1:-}" != --locked ]; then
     exec /data/adb/ksu/bin/busybox flock -n -x "$state/wifi-events.lock" /system/bin/sh "$0" --locked
 fi
+mod=${0%/*}
 previous=unknown
-while :; do
+while [ ! -e "$mod/disable" ] && [ ! -e "$mod/remove" ]; do
     status=$(cmd wifi status 2>/dev/null)
     current=unknown
     case "$status" in

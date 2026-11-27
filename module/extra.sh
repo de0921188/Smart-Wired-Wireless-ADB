@@ -73,6 +73,10 @@ tcp_set() {
     save tcp_error ''
     save tcp_port "$1"
 }
+network=''
+link_state=unknown
+session=''
+if [ "$1" != tick ] || [ "${2:-all}" != usb ]; then
 wifi_status=$(cmd wifi status 2>/dev/null || true)
 network=$(printf '%s\n' "$wifi_status" | sed -n 's/^Wifi is connected to "\(.*\)"$/\1/p' | head -1)
 link_state=unknown
@@ -83,6 +87,7 @@ carrier=$(cat /sys/class/net/wlan0/carrier_changes 2>/dev/null || true)
 interface_id=$(cat /sys/class/net/wlan0/ifindex 2>/dev/null || true)
 network_mark=$(ip rule show 2>/dev/null | awk '/fwmark/ && /lookup wlan0/ && !/fwmark 0x0\// {for(i=1;i<NF;i++) if($i=="fwmark"){print $(i+1);exit}}')
 session="$link_state:$interface_id:$network_mark:$carrier:$(read_value wifi_generation):$network"
+fi
 remember_link() { save previous "$network"; save link_session "$session"; }
 pause_link() { remember_link; save paused_session "$session"; }
 end=${end:-0}
@@ -99,6 +104,7 @@ if [ "$1" = boot ] && [ ! -e "$state/ssids" ] && [ -n "$trusted" ] && [ "$(ap)" 
     save ssids "$network"
 fi
 setting() { value=$(read_value "$1"); printf '%s' "${value:-$2}"; }
+ . "${0%/*}/usb-rules.sh"
 case "$1" in
     release_wake)
         timer_release
@@ -143,15 +149,26 @@ case "$1" in
         mv "$state/ssids.new" "$state/ssids"
         save previous pending
         exit ;;
+    set_game_list)
+        raw=$(printf '%s' "${2:-}" | /data/adb/ksu/bin/busybox base64 -d)
+        [ "${#raw}" -le 8192 ] || exit 2
+        printf '%s\n' "$raw" | awk 'NF && $0 !~ /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/ {exit 1}' || exit 2
+        save game_list "$raw"
+        exit ;;
     config)
+        case "${2:-}" in
+            usb_mode) case "${3:-}" in off|trusted|any) save usb_mode "$3"; save usb_link pending; exit;; *) exit 2;; esac;;
+            usb_pause_mode) case "${3:-}" in off|game|landscape) save usb_pause_mode "$3"; exit;; *) exit 2;; esac;;
+        esac
         if [ "${2:-}" = locale ]; then
             case "${3:-}" in system|en|zh-CN|zh-Hant) save locale "$3"; exit ;; *) exit 2 ;; esac
         fi
-        case "${2:-}" in automatic|boot_start|usb_auto_on|usb_auto_off|auto_copy) ;; *) exit 2 ;; esac
+        case "${2:-}" in automatic|boot_start|usb_auto_on|usb_auto_off|usb_auto_mtp|usb_mtp_unlock|auto_copy) ;; *) exit 2 ;; esac
         case "${3:-}" in 0|1) ;; *) exit 2 ;; esac
         save "$2" "$3"
         case "$2" in
             automatic) save previous pending ;;
+            usb_auto_mtp) rm -f "$ram/mtp_done" "$ram/mtp_retry" ;;
             usb_auto_on|usb_auto_off) save usb_link pending ;;
         esac
         exit ;;
@@ -169,7 +186,7 @@ case "$1" in
         tcp_set "$2"
         exit ;;
     usb)
-        case "${2:-}" in 0|1) usb_set "$2" ;; *) exit 2 ;; esac
+        case "${2:-}" in 0|1) usb_set "$2"; touch "$ram/manual"; rm -f "$ram/owned_pause" ;; *) exit 2 ;; esac
         exit ;;
     keys)
         if [ -f /data/misc/adb/adb_keys ]; then
@@ -220,6 +237,16 @@ case "$1" in
             emit() { printf '%s\000%s\000' "$1" "$2"; }
         fi
         {
+        conflict=/data/adb/modules/USB_Auto
+        if [ -d "$conflict" ] && [ ! -e "$conflict/disable" ] && [ ! -e "$conflict/remove" ]; then
+            emit usb_conflict USB_CONTROLLER_CONFLICT
+        fi
+        emit usb_mode "$(usb_mode)"
+        emit usb_pause_mode "$(setting usb_pause_mode off)"
+        emit usb_auto_mtp "$(setting usb_auto_mtp 0)"
+        emit usb_mtp_unlock "$(setting usb_mtp_unlock 1)"
+        emit game_list "$(get_game_list)"
+        emit mtp_error "$(read_value mtp_error)"
         emit runtime "$(setting runtime_active 1)"
         emit reason "$(setting reason unknown)"
         emit link_state "$link_state"
@@ -245,7 +272,14 @@ case "$1" in
         for item in usb_auto_on usb_auto_off; do emit "$item" "$(setting "$item" 0)"; done
         emit ip "$(ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1)"
         emit tailscale_ip "$(ip -4 -o addr show tailscale0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
-        emit heartbeat "$(read_value heartbeat)"
+        alive=0
+        if [ -r "$ram/alive" ]; then
+            read -r pid stamp < "$ram/alive"
+            uptime=$(cut -d. -f1 /proc/uptime)
+            if kill -0 "$pid" 2>/dev/null && [ "$((uptime-stamp))" -lt 20 ] &&
+                tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq '/smart_wired_wireless_adb/service.sh'; then alive=1; fi
+        fi
+        emit heartbeat "$((alive * now))"
         emit last_trigger "$(read_value last_trigger)"
         emit model "$(getprop ro.product.model)"
         emit android "$(getprop ro.build.version.release)"
@@ -253,8 +287,7 @@ case "$1" in
 
         exit ;;
     tick)
-        save heartbeat "$now"
-        if [ "$end" -gt 0 ]; then
+        if [ "$end" -gt 0 ] && [ "${2:-all}" != usb ]; then
                 if [ "$now" -ge "$end" ]; then
                     radio 0
                     timer_release
@@ -265,7 +298,7 @@ case "$1" in
                 else
                     timer_hold "$((end - now))"
                 fi
-        elif [ "$(setting runtime_active 1)" = 1 ]; then
+        elif [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != usb ]; then
             if [ "$automatic" = 1 ] && [ "$link_state" != unknown ] &&
                 [ "$session" != "$(read_value paused_session)" ]; then
                 desired=0
@@ -285,21 +318,6 @@ case "$1" in
                 fi
             fi
         fi
-        if [ "$(setting runtime_active 1)" = 1 ] && { [ "$(setting usb_auto_on 0)" = 1 ] || [ "$(setting usb_auto_off 0)" = 1 ]; }; then
-            # Use the USB manager's physical link state, independent of ADB mode.
-            link=$(dumpsys usb 2>/dev/null | awk '/^[[:space:]]*(connected|mConnected)=/ {sub(/.*=/,""); gsub(/[[:space:]]/,""); print; exit}')
-            if [ -n "$link" ] && [ "$link" != "$(read_value usb_link)" ]; then
-                if [ "$link" = true ] && [ "$(setting usb_auto_on 0)" = 1 ]; then
-                    if [ -f /data/misc/adb/adb_keys ]; then
-                        while IFS=' ' read -r key comment; do
-                            fp=$(printf '%s' "$key" | /data/adb/ksu/bin/busybox base64 -d | md5sum | cut -d' ' -f1)
-                            if grep -Fxq "$fp" "$state/keys" 2>/dev/null; then usb_set 1; break; fi
-                        done < /data/misc/adb/adb_keys
-                    fi
-                elif [ "$link" = false ] && [ "$(setting usb_auto_off 0)" = 1 ]; then usb_set 0
-                fi
-                save usb_link "$link"
-            fi
-        fi
+        if [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != wifi ]; then usb_rules; fi
         exit ;;
 esac

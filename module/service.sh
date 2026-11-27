@@ -1,17 +1,32 @@
 #!/system/bin/sh
+umask 077
 mod=${0%/*}
+ram=/dev/smart_adb_runtime
+mkdir -p "$ram"
+if [ "${1:-}" != --locked ]; then
+    exec /data/adb/ksu/bin/busybox flock -n -x "$ram/service.lock" /system/bin/sh "$0" --locked
+fi
 until [ "$(getprop sys.boot_completed)" = 1 ] &&
-    [ "$(am get-started-user-state 0 2>/dev/null)" = RUNNING_UNLOCKED ]; do
-    sleep 3
-done
+    [ "$(am get-started-user-state 0 2>/dev/null)" = RUNNING_UNLOCKED ]; do sleep 3; done
 sh "$mod/wifi-events.sh" >/dev/null 2>&1 &
-watcher=$!
-trap 'kill "$watcher" 2>/dev/null || true' EXIT
 sh "$mod/control.sh" boot
-# Shortcut errors must not stop ADB automation. Locked installs are deferred here.
 sh "$mod/shortcut.sh" auto >/dev/null 2>&1 || true
+count=0
+last_usb=unknown
+read_node() { value=unknown; if [ -r "$1" ]; then read -r value < "$1" || true; fi; }
 while [ ! -e "$mod/disable" ] && [ ! -e "$mod/remove" ]; do
-    sh "$mod/control.sh" tick
+    read -r uptime rest < /proc/uptime
+    printf '%s %s\n' "$$" "${uptime%%.*}" > "$ram/alive.new"
+    mv "$ram/alive.new" "$ram/alive"
+    read_node /sys/class/power_supply/usb/present
+    usb=$value
+    # Preserve a bounded Wi-Fi reconciliation even when sysfs never changes.
+    sh "$mod/control.sh" tick wifi
+    if [ "$usb" != 0 ] || [ "$usb" != "$last_usb" ]; then
+        sh "$mod/control.sh" tick usb
+    fi
+    last_usb=$usb
     sleep 5
 done
+rm -f "$ram/alive"
 sh "$mod/control.sh" release_wake

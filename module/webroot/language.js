@@ -165,7 +165,15 @@ Object.assign(translations,{
     TCP_LISTENER_TIMEOUT:['TCP listener timed out','等待 TCP 监听超时'],
     TIMER_ACTIVE:['End the active timer before enabling fixed TCP','请先结束限时再开启固定 TCP']
 });
+Object.assign(translations,{"插入時開啟 USB ADB": ["Enable USB ADB on insertion", "插入时开启 USB ADB"], "關閉": ["Off", "关闭"], "僅信任金鑰": ["Trusted keys only", "仅信任密钥"], "不限信任金鑰": ["Any authorized host", "不限信任密钥"], "插入後自動切換 MTP": ["Switch to MTP on insertion", "插入后自动切换 MTP"], "解鎖後才切換 MTP": ["Wait for unlock before MTP", "解锁后才切换 MTP"], "暫停 USB 偵錯": ["Pause USB debugging", "暂停 USB 调试"], "前景遊戲": ["Foreground games", "前台游戏"], "橫屏或前景遊戲": ["Landscape or foreground games", "横屏或前台游戏"], "遊戲套件清單": ["Game packages", "游戏软件包列表"], "儲存遊戲清單": ["Save game packages", "保存游戏列表"], "MTP_PENDING": ["Waiting for MTP verification", "等待 MTP 验证"]});
+translations.USB_PAUSE_OVERRIDDEN=['USB debugging was re-enabled externally. Unplug to reset the override.','USB 调试被外部重新开启，拔插后重新评估'];
+translations['新增 USB 功能需自行啟用。遊戲清單使用套件名稱，一行一個。']=['Enable optional USB features as needed. Enter one game package per line.','新增 USB 功能需自行启用。游戏列表使用软件包名，每行一个。'];
+translations.USB_CONTROLLER_CONFLICT=['USB_Auto is enabled and may override USB rules. Disable it and restart before testing.','USB_Auto 仍启用，可能覆盖 USB 规则。请停用并重启后测试。'];
 function tr(text) {
+    if(document.documentElement.lang==='zh-Hant'){
+        if(text==='USB_CONTROLLER_CONFLICT')return 'USB_Auto 仍啟用，可能覆寫 USB 規則。請停用並重新啟動後測試。';
+        if(text==='USB_PAUSE_OVERRIDDEN')return 'USB 偵錯被外部重新開啟，已停止重試，拔插後重新評估。';
+    }
     const values=translations[text];
     if(!values)return text;
     return document.documentElement.lang==='en'?values[0]:document.documentElement.lang==='zh-CN'?values[1]:text;

@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let sequence=0, busy=false, state={}, address='', tailscaleAddress='', expiry;
-const actions=new Set(['resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
+const actions=new Set(['set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const quote=s=>"'"+String(s).replaceAll("'","'\\''")+"'";
@@ -55,6 +55,10 @@ function render() {
     $('fixedPort').checked=Number(state.tcp)>0;
     $('settingsTcp').checked=Number(state.tcp)>0;
     $('lastTrigger').textContent=state.last_trigger?tr('上次觸發 ')+state.last_trigger:tr('尚未觸發');
+    $('usbMode').value=state.usb_mode||'off';
+    $('usbPauseMode').value=state.usb_pause_mode||'off';
+    if(document.activeElement!==$('gameList'))$('gameList').value=state.game_list||'';
+    $('mtpStatus').textContent=state.mtp_error?tr(state.mtp_error):'';
     $('usbStatus').textContent=tr('USB 偵錯')+on(state.usb);
     $('health').textContent=state.runtime==='0'?tr('本次監測已暫停'):Date.now()/1000-Number(state.heartbeat)<20?tr('背景監測運作中'):tr('背景監測未回報');
     $('report').textContent=shareableReport();
@@ -164,7 +168,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.2.9','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.3.0','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');
@@ -239,3 +243,7 @@ $('createShortcut').onclick=async()=>{
     }catch(e){$('error').textContent=e.message;}
     finally{busy=false;$('createShortcut').disabled=false;}
 };
+
+$('usbMode').onchange=()=>update('config','usb_mode',$('usbMode').value);
+$('usbPauseMode').onchange=()=>update('config','usb_pause_mode',$('usbPauseMode').value);
+$('saveGameList').onclick=()=>update('set_game_list',encode($('gameList').value));
