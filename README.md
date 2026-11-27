@@ -7,8 +7,8 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.2.8 |
-| 版本碼 | 12 |
+| 目前版本 | 0.2.9 |
+| 版本碼 | 13 |
 | 授權 | Apache-2.0 |
 
 目前提供模組原始碼。安裝套件可依下方指令在本機產生。
@@ -38,7 +38,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.8.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.2.9.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -51,7 +51,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.2.8.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.2.9.zip module.prop control.sh extra.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -120,6 +120,7 @@ adb connect TAILSCALE_IP:ADB_PORT
 | previous、runtime_active、usb_link | 自動化執行狀態 |
 | events、last_trigger、heartbeat | 最近事件、上次觸發與背景心跳 |
 | radio_error、usb_error | 最近操作錯誤 |
+| wifi_generation | Wi-Fi 斷線代次 |
 | shortcut_requested、shortcut_status、shortcut_error | 桌面捷徑請求、結果與錯誤 |
 
 日誌最多保留 100 筆事件。本機事件可能包含 Wi-Fi 名稱；WebUI 複製診斷報告時，會遮蔽 SSID、IPv4 與帶括號的 IPv6 位址。
@@ -145,6 +146,19 @@ adb connect TAILSCALE_IP:ADB_PORT
 | 開關被重新改動 | 檢查其他 ADB 自動化工具或系統設定是否同時控制偵錯 |
 
 0.2.8 首頁顯示最近一次 TLS 操作原因及各通道的監聽狀態。首頁可一鍵複製完整的 adb connect 指令。連線位址須由 adbd 實際監聽才可複製；同時可用時優先使用固定 TCP。暫停僅針對目前 Wi-Fi 連線的 TLS 規則；支援的裝置也比對 Wi-Fi 介面索引、路由標記與 carrier_changes 次數以辨識快速重連。未提供計數時，以可觀察到的斷線及 SSID 變化判斷。診斷分享預設只包含版本、狀態、連接埠與錯誤碼，勾選位址或監聽明細後才會加入預覽。
+
+0.2.9 修正信任 Wi-Fi 已處理後，TLS 被系統延遲關閉而無法自動恢復的問題。啟用自動化且目前連線未暫停時，背景會比對實際 TLS 開關並校正。小米可能在關閉 Wi-Fi 時保留位址、介面與計數，因此新增 wifi-events.sh，約每秒觀察 Wi-Fi 狀態，記錄斷線代次供主規則辨識重連。
+
+如果直接在 Android 設定關閉 TLS，信任自動化會重新開啟。希望在目前網路保持關閉時，請使用模組「關閉 TLS 並暫停到重連」或關閉信任自動化。計時到期的暫停也繼續適用。
+
+| 0.2.9 驗證 | 結果 |
+| --- | --- |
+| Wi-Fi 實際重連 | 三次關閉兩秒再重連信任網路，TLS 自動啟用 |
+| 延遲關閉 | 已處理的信任連線中模擬系統關閉 TLS，後續檢查重新啟用 |
+| 手動暫停 | 模組暫停後保持關閉，重連後恢復判斷 |
+| USB 信任插入 | 原已信任的主機金鑰，拔線後經無線關閉 USB 偵錯，插回自動開啟並成功取得 USB shell |
+
+本版新增約每秒一次查詢，長時間耗電尚未量測，短於監測間隔的斷線仍可能漏判。0.2.9 完整計時與重新開機尚未重跑。下方 0.2.8 測試保留其版本及隔離條件。
 
 實機驗證於 2026-11-26 至 2026-11-27，以 Xiaomi 17 Ultra、Android 16、BakaSU 與小米桌面進行。
 
@@ -179,6 +193,7 @@ adb connect TAILSCALE_IP:ADB_PORT
     ├── migrate.sh
     ├── shortcut.sh
     ├── lib/shortcut.dex（建置產物）
+    ├── wifi-events.sh
     ├── service.sh
     ├── control.sh
     ├── extra.sh

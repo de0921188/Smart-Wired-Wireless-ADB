@@ -82,7 +82,7 @@ fi
 carrier=$(cat /sys/class/net/wlan0/carrier_changes 2>/dev/null || true)
 interface_id=$(cat /sys/class/net/wlan0/ifindex 2>/dev/null || true)
 network_mark=$(ip rule show 2>/dev/null | awk '/fwmark/ && /lookup wlan0/ && !/fwmark 0x0\// {for(i=1;i<NF;i++) if($i=="fwmark"){print $(i+1);exit}}')
-session="$link_state:$interface_id:$network_mark:$carrier:$network"
+session="$link_state:$interface_id:$network_mark:$carrier:$(read_value wifi_generation):$network"
 remember_link() { save previous "$network"; save link_session "$session"; }
 pause_link() { remember_link; save paused_session "$session"; }
 end=${end:-0}
@@ -267,13 +267,22 @@ case "$1" in
                 fi
         elif [ "$(setting runtime_active 1)" = 1 ]; then
             if [ "$automatic" = 1 ] && [ "$link_state" != unknown ] &&
-                [ "$session" != "$(read_value paused_session)" ] &&
-                { [ "$session" != "$(read_value link_session)" ] || [ "$network" != "$(read_value previous)" ]; }; then
-                if trusted_now; then radio 1; save reason trusted; else radio 0; save reason outside; fi
-                remember_link
-                save paused_session ""
-                save last_trigger "$(date '+%m-%d %H:%M:%S') $network"
-                log_event '已套用信任 Wi-Fi 規則'
+                [ "$session" != "$(read_value paused_session)" ]; then
+                desired=0
+                if trusted_now; then desired=1; fi
+                actual=$(settings get global adb_wifi_enabled 2>/dev/null)
+                # Android can reset TLS after the connection has already been processed.
+                # Reconcile drift without bypassing an explicit pause for this session.
+                if [ "$session" != "$(read_value link_session)" ] ||
+                    [ "$network" != "$(read_value previous)" ] ||
+                    [ "$actual" != "$desired" ]; then
+                    radio "$desired"
+                    if [ "$desired" = 1 ]; then save reason trusted; else save reason outside; fi
+                    remember_link
+                    save paused_session ""
+                    save last_trigger "$(date '+%m-%d %H:%M:%S') $network"
+                    log_event '已套用信任 Wi-Fi 規則'
+                fi
             fi
         fi
         if [ "$(setting runtime_active 1)" = 1 ] && { [ "$(setting usb_auto_on 0)" = 1 ] || [ "$(setting usb_auto_off 0)" = 1 ]; }; then
