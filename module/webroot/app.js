@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 let sequence=0, busy=false, state={}, address='', tailscaleAddress='', expiry;
+const pendingPauseModes=new Map();
+let pauseSaveQueue=Promise.resolve(),pauseSaveSequence=0;
 const actions=new Set(['set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
@@ -58,9 +60,14 @@ function render() {
     const pausedChannels=[state.usb_context_paused==='1'?'USB':'',state.context_paused==='1'?'TLS／TCP':''].filter(Boolean);
     $('pauseStatus').textContent=state.pause_error?tr(state.pause_error):pausedChannels.length?tr('遊戲／橫屏暫停中')+' · '+pausedChannels.join('、'):'';
     $('usbMode').value=state.usb_mode||'off';
-    $('usbPauseMode').value=state.usb_pause_mode||'off';
-    $('wirelessPauseMode').value=state.wireless_pause_mode||'off';
-    if(document.activeElement!==$('gameList'))$('gameList').value=state.game_list||'';
+    for(const [id,key] of [['usbPauseMode','usb_pause_mode'],['wirelessPauseMode','wireless_pause_mode']]){
+        const pending=pendingPauseModes.get(key);
+        if(pending)$(id).value=pending.value;
+        else if(document.activeElement!==$(id))$(id).value=state[key]||'off';
+    }
+    for(const id of ['gameList','wirelessGameList']){
+        if(document.activeElement!==$(id))$(id).value=state.game_list||'';
+    }
     $('mtpStatus').textContent=state.mtp_error?tr(state.mtp_error):'';
     $('usbStatus').textContent=tr('USB 偵錯')+on(state.usb);
     $('health').textContent=state.runtime==='0'?tr('本次監測已暫停'):Date.now()/1000-Number(state.heartbeat)<20?tr('背景監測運作中'):tr('背景監測未回報');
@@ -130,7 +137,6 @@ document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('[data-setting]').forEach(i=>i.onchange=()=>update('config',i.dataset.setting,i.checked?'1':'0'));
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
-    if(['wireless','wired'].includes(b.dataset.page))$(b.dataset.page).prepend($('pauseControls'));
     document.querySelectorAll('main').forEach(p=>p.hidden=p.id!==b.dataset.page);
     document.querySelectorAll('[data-page]').forEach(p=>p.setAttribute('aria-selected',String(p===b)));
     if(b.dataset.page==='wired')loadKeys();window.scrollTo(0,0);
@@ -172,7 +178,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.3.1','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.3.2','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');
@@ -249,7 +255,26 @@ $('createShortcut').onclick=async()=>{
 };
 
 $('usbMode').onchange=()=>update('config','usb_mode',$('usbMode').value);
-$('usbPauseMode').onchange=()=>update('config','usb_pause_mode',$('usbPauseMode').value);
+
 $('saveGameList').onclick=()=>update('set_game_list',encode($('gameList').value));
 
-$('wirelessPauseMode').onchange=()=>update('config','wireless_pause_mode',$('wirelessPauseMode').value);
+
+
+// Each page owns one mode. Capture values before async refreshes and serialize
+// writes so a quick second selection is not dropped by the global busy guard.
+function savePauseMode(id,key){
+    const value=$(id).value,sequence=++pauseSaveSequence;
+    pendingPauseModes.set(key,{value,sequence});
+    pauseSaveQueue=pauseSaveQueue.catch(()=>{}).then(async()=>{
+        while(busy)await new Promise(resolve=>setTimeout(resolve,25));
+        await update('config',key,value);
+        if(pendingPauseModes.get(key)?.sequence===sequence){
+            pendingPauseModes.delete(key);
+            $(id).value=state[key]||'off';
+        }
+    });
+    return pauseSaveQueue;
+}
+$('usbPauseMode').onchange=()=>savePauseMode('usbPauseMode','usb_pause_mode');
+$('wirelessPauseMode').onchange=()=>savePauseMode('wirelessPauseMode','wireless_pause_mode');
+$('saveWirelessGameList').onclick=()=>update('set_game_list',encode($('wirelessGameList').value));

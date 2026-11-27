@@ -7,19 +7,19 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.1 |
-| 版本碼 | 15 |
+| 目前版本 | 0.3.2 |
+| 版本碼 | 16 |
 | 授權 | Apache-2.0 |
 
-0.3.1 安裝檔請從 [v0.3.1 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.1) 下載 [Smart-Wired-Wireless-ADB-0.3.1.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.1/Smart-Wired-Wireless-ADB-0.3.1.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.1.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+0.3.2 安裝檔請從 [v0.3.2 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.2) 下載 [Smart-Wired-Wireless-ADB-0.3.2.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.2/Smart-Wired-Wireless-ADB-0.3.2.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.2.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
 
 WebUI 的操作分為四個分頁。
 
 | 分頁 | 功能 |
 | --- | --- |
 | 狀態 | TLS 開關、TLS 埠、TCP 設定埠、Wi-Fi 名稱、區域 IP、Root 狀態、背景心跳、ADB 位址複製、15／60 分鐘限時計時 |
-| 無線 | 有線／無線獨立暫停設定、多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
-| 有線 | 有線／無線獨立暫停設定、USB 插入模式、拔除關閉、MTP 與解鎖等待、前景遊戲／橫屏暫停、遊戲套件清單、已授權金鑰指紋與信任管理 |
+| 無線 | 無線暫停模式、多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
+| 有線 | USB 暫停模式、USB 插入模式、拔除關閉、MTP 與解鎖等待、前景遊戲／橫屏暫停、遊戲套件清單、已授權金鑰指紋與信任管理 |
 | 設定 | Wi-Fi 自動化、開機首次解鎖後執行、自動複製位址、固定 TCP 模式、桌面 WebUI 捷徑、語言與診斷入口 |
 
 診斷畫面提供 RAM 中的背景健康狀態、實際監聽資訊、最近事件與報告複製。區域 IP 從 wlan0 讀取，Tailscale IP 從 tailscale0 讀取，各自提供 ADB 位址複製按鈕。
@@ -38,7 +38,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.1.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.2.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -51,7 +51,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.1.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.3.2.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -113,14 +113,16 @@ USB 信任使用 Android 已授權主機金鑰的 MD5 指紋。信任模式在�
 
 前景遊戲模式只比對目前前景套件，遊戲退到背景後便可恢復。橫屏或前景遊戲模式也會在實際螢幕旋轉至 90°／270° 時暫停，因此 YouTube 等影片應用的橫屏也會觸發。只希望遊戲觸發時，請選前景遊戲模式，並確認影片應用沒有列入遊戲清單。
 
-在「無線」或「有線」頁的「遊戲與橫屏暫停」卡片選擇模式，「無線」與「有線」頁頂端都直接顯示相同設定卡片，兩頁同步。暫停條件不依賴是否接上 USB，有線與無線可選不同模式，例如有線關閉、無線僅遊戲；兩者共用遊戲套件清單。無線模式同時套用 TLS 與固定 TCP。WebUI 頁首會顯示暫停狀態。若升級後管理器仍顯示舊頁面，完全關閉並重開管理器即可重新載入。
+在「無線」或「有線」頁的「遊戲與橫屏暫停」卡片選擇模式，無線頁只顯示無線暫停選單，有線頁只顯示 USB 暫停選單，各自儲存。暫停條件不依賴是否接上 USB，有線與無線可選不同模式，例如有線關閉、無線僅遊戲；兩者共用遊戲套件清單。無線模式同時套用 TLS 與固定 TCP。WebUI 頁首會顯示暫停狀態。若升級後管理器仍顯示舊頁面，完全關閉並重開管理器即可重新載入。
 
 設定遊戲／橫屏暫停時：
 
-1. 開啟「無線」或「有線」頁，頂端皆有「遊戲與橫屏暫停」卡片。
-2. 分別設定「有線 USB 暫停」及「無線 TLS／固定 TCP 暫停」。選單變更會立即儲存，背景於下一個檢查週期套用。
+1. 開啟「無線」或「有線」頁，頂端各有該分頁的「遊戲與橫屏暫停」卡片。
+2. 在有線頁設定「USB 暫停模式」，在無線頁設定「無線暫停模式」。選單變更會依序儲存，不需另外按儲存；背景於下一個檢查週期套用。
 3. 使用前景遊戲模式時，把自己的遊戲套件名稱加入共用清單，一行一個，再按「儲存遊戲清單」。加入套件不會自動開啟暫停模式。
 4. 新增的無線暫停預設關閉；USB 暫停沿用舊偏好，新安裝預設關閉。升級不會自動把 USB 模式套用到無線。
+
+「關閉」代表停用該通道的遊戲／橫屏暫停規則，不是直接關閉 ADB；手動關閉 ADB 請使用對應的通道按鈕。
 
 | 範例 | 有線 USB 暫停 | 無線 TLS／固定 TCP 暫停 |
 | --- | --- | --- |
@@ -202,14 +204,14 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 | Tailscale 連線逾時 | 確認兩端 Tailnet 狀態、路由、ACL 與 ADB 監聽埠 |
 | USB_PAUSE_OVERRIDDEN 或控制器衝突 | 停用 USB_Auto 等重複控制器並重開機，再拔插重新評估 |
 | MTP_PENDING | 等待非同步切換或重試，確認解鎖與 USB functions |
-| 找不到遊戲／橫屏設定或仍顯示舊頁面 | 無線／有線頁頂端皆有兩個獨立選單；完全關閉再重開管理器以重新載入 |
+| 找不到遊戲／橫屏設定或仍顯示舊頁面 | 無線頁頂端只有無線暫停模式，有線頁頂端只有 USB 暫停模式；完全關閉再重開管理器以重新載入 |
 | 已加入遊戲仍未暫停 | 確認遊戲在前景、套件名稱正確且已儲存，並分別啟用所需有線／無線模式 |
 | TLS_PAUSE_OVERRIDDEN／TCP_PAUSE_OVERRIDDEN | 暫停期間被外部重新開啟，模組保留此變更；檢查其他控制器與手動操作 |
 | 開關被重新改動 | 檢查其他 ADB 自動化工具或系統設定是否同時控制偵錯 |
 
 **實機驗證**
 
-測試平台為 Xiaomi 17 Ultra（2512BPNDAG）、Android 16、BakaSU 與小米桌面，日期為 2026-11-27。以下先保留 0.3.0 歷史驗證，再獨立列出 0.3.1 結果，未重新驗證的項目不算本版通過。
+測試平台為 Xiaomi 17 Ultra（2512BPNDAG）、Android 16、BakaSU 與小米桌面，日期為 2026-11-27。以下分列 0.3.0、0.3.1 歷史驗證及 0.3.2 本次結果；未重新驗證的項目不列為本版新增通過。
 
 | 0.3.0 項目 | 實測結果 |
 | --- | --- |
@@ -254,6 +256,21 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 
 本次未重跑完整 15／60 分鐘，亦未新增 0.3.1 重開機驗證。限時暫停／恢復樣本持續約 18 秒，到期邊界以縮短內部期限驗證。保留 0.3.0 的完整 15 分鐘等歷史結果，不將其列為本版新增驗證。實機腳本位於 tests/，會修改測試期間的偏好、切換前景／旋轉並暫停偵錯連線，已針對本次 Xiaomi 環境設計。執行時需要 Root、指定 Ninja 遊戲及 YouTube，應以手機端獨立程序執行，勿只依賴即將被關閉的 ADB 工作階段。腳本具有退出還原流程；受控測試仍應先另行保存設定。
 
+**0.3.2 分頁獨立控制修正與實測（2026-11-27）**
+
+0.3.1 的兩個分頁共用並搬動同一張設定卡片，導致在不同分頁修改同一個選單時畫面同步，介面不符合各分頁獨立控制的預期。0.3.2 移除這張共用卡片：
+
+- 無線頁只顯示「無線暫停模式」，管理 TLS 與固定 TCP。
+- 有線頁只顯示「USB 暫停模式」，管理 USB 偵錯。
+- 兩個選單皆提供關閉、前景遊戲、橫屏或前景遊戲，各自儲存。
+- 僅遊戲套件清單共用；兩頁提供自己的清單編輯器，儲存後更新同一份清單。
+- 選單取得焦點時保留正在選擇的值，快速連續變更以順序佇列儲存，不會因另一操作進行中而丟棄。
+- 儲存失敗時回復實際值並顯示錯誤。
+
+本機 WebUI 回歸檢查 30 項通過。手機原生選單 7 次獨立儲存操作及遊戲／橫屏 7 項執行情境通過；包含各自關閉時另一邊保持原設定、遊戲退出後恢復、遊戲中停用暫停立即恢復、90°／270° 橫屏及回直屏恢復。無線暫停時無殘留網路監聽，最終 TLS／TCP 均實際取得 shell。原偏好與旋轉策略已還原。此次未重跑完整 15／60 分鐘或新增重開機驗證。
+
+完整逐項結果見 [0.3.2 release notes](docs/releases/0.3.2.md)。原生選單 7 次操作、執行情境 7 項與模擬橋接 WebUI 30 項分別計算。實測時現行 16 檔及下次開機 15 檔已與 ZIP 比對，差異為安裝器移除 customize.sh；16 欄偏好與信任資料亦已比對還原。本次未重測完整 15／60 分鐘、重開機、USB 實體拔插、Wi-Fi 重連或 YouTube 實播，舊版結果保留為歷史記錄。
+
 原始碼配置如下。
 
 ~~~text
@@ -263,6 +280,8 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 ├── shortcut/ShortcutInstaller.java
 ├── scripts/build-shortcut.ps1
 ├── docs/releases/0.3.1.md
+├── docs/releases/0.3.2.md
+├── tests/test_webui_pause.py
 ├── tests/device-context-pause.sh
 ├── tests/device-youtube-context-pause.sh
 └── module/
@@ -293,6 +312,8 @@ JavaScript 可使用 Node.js 進行語法檢查。
 node --check module/webroot/app.js
 node --check module/webroot/language.js
 ~~~
+
+WebUI 回歸測試可執行 python tests/test_webui_pause.py，預設使用 Windows 已安裝的 Chrome，其他 Chromium 可用 --chrome 指定。測試載入實際 HTML／JavaScript，使用有狀態模擬 KSU 橋接，不操作手機。暫存優先放 RAM Disk，結果寫入被 Git 忽略的 test-results/。
 
 Shell 會使用 Android /system/bin/sh 與 KernelSU BusyBox 執行，裝置上的語法與操作驗證應配合目標 ROM 進行。貢獻問題回報時，請提供手機型號、Android 版本、管理器版本、模組版本、重現步驟與處理過的診斷資訊。
 
