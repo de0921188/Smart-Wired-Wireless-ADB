@@ -7,19 +7,19 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.0 |
-| 版本碼 | 14 |
+| 目前版本 | 0.3.1 |
+| 版本碼 | 15 |
 | 授權 | Apache-2.0 |
 
-安裝套件可從 [Releases](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases) 下載。選擇 Assets 中的 Smart-Wired-Wireless-ADB-0.3.0.zip。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+0.3.1 安裝檔請從 [v0.3.1 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.1) 下載 [Smart-Wired-Wireless-ADB-0.3.1.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.1/Smart-Wired-Wireless-ADB-0.3.1.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.1.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
 
 WebUI 的操作分為四個分頁。
 
 | 分頁 | 功能 |
 | --- | --- |
 | 狀態 | TLS 開關、TLS 埠、TCP 設定埠、Wi-Fi 名稱、區域 IP、Root 狀態、背景心跳、ADB 位址複製、15／60 分鐘限時計時 |
-| 無線 | 多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
-| 有線 | USB 插入模式、拔除關閉、MTP 與解鎖等待、前景遊戲／橫屏暫停、遊戲套件清單、已授權金鑰指紋與信任管理 |
+| 無線 | 有線／無線獨立暫停設定、多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
+| 有線 | 有線／無線獨立暫停設定、USB 插入模式、拔除關閉、MTP 與解鎖等待、前景遊戲／橫屏暫停、遊戲套件清單、已授權金鑰指紋與信任管理 |
 | 設定 | Wi-Fi 自動化、開機首次解鎖後執行、自動複製位址、固定 TCP 模式、桌面 WebUI 捷徑、語言與診斷入口 |
 
 診斷畫面提供 RAM 中的背景健康狀態、實際監聽資訊、最近事件與報告複製。區域 IP 從 wlan0 讀取，Tailscale IP 從 tailscale0 讀取，各自提供 ADB 位址複製按鈕。
@@ -38,7 +38,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.0.zip module.prop control.sh extra.sh usb-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.1.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -51,7 +51,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.0.zip module.prop control.sh extra.sh usb-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.3.1.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -97,7 +97,7 @@ adb connect PHONE_IP:5555
 
 計時使用裝置 uptime 與 boot ID，期限保存於設定目錄。重開機會讓原有工作階段進入關閉處理，於首次解鎖後由背景程序執行。計時期間會持有具核心逾時上限的喚醒鎖，使螢幕關閉後仍可繼續執行，並增加耗電。到期會釋放喚醒鎖，實際動作可能有約一個背景檢查週期的延遲。
 
-**USB 插入、MTP 與暫停規則**
+**USB 插入、MTP 與有線／無線暫停規則**
 
 | 選項 | 行為與預設 |
 | --- | --- |
@@ -105,14 +105,36 @@ adb connect PHONE_IP:5555
 | 拔除 USB 時自動關閉 | 獨立選項，沿用既有值，新安裝預設關閉 |
 | 插入後自動切換 MTP | 預設關閉，每次插入確認成功後記錄完成，重新插入或重新啟用選項會重新評估 |
 | 解鎖後才切換 MTP | 預設開啟，需同時啟用自動 MTP。無法確認已解鎖時繼續等待 |
-| 暫停 USB 偵錯 | 預設關閉，可選前景遊戲或橫屏或前景遊戲 |
+| 有線 USB 暫停 | 保留原 USB 暫停偏好，可選關閉、前景遊戲、橫屏或前景遊戲 |
+| 無線 TLS／固定 TCP 暫停 | 獨立設定，預設關閉；可選前景遊戲或橫屏或前景遊戲，同時管理 TLS 與固定 TCP |
 | 遊戲套件清單 | 每行一個套件名稱，需按儲存。初始提供常見套件，可自行編輯或清空 |
 
 USB 信任使用 Android 已授權主機金鑰的 MD5 指紋。信任模式在仍有已授權且設為信任的金鑰時允許開啟 USB 偵錯，手機無法據此辨識目前接線的電腦。不限信任金鑰模式省略模組的信任清單判斷，實際連線授權仍由 Android 處理。重新產生電腦金鑰後需重新確認指紋。
 
 前景遊戲模式只比對目前前景套件，遊戲退到背景後便可恢復。橫屏或前景遊戲模式也會在實際螢幕旋轉至 90°／270° 時暫停，因此 YouTube 等影片應用的橫屏也會觸發。只希望遊戲觸發時，請選前景遊戲模式，並確認影片應用沒有列入遊戲清單。
 
-模組只恢復自己暫停前已開啟的 USB 偵錯，原本關閉時退出遊戲仍保持關閉。使用模組手動開關的覆寫持續至實體拔插，新的插入會重新評估。若其他程序在暫停期間重新開啟偵錯，會顯示 USB_PAUSE_OVERRIDDEN 並停止反覆關閉。
+在「無線」或「有線」頁的「遊戲與橫屏暫停」卡片選擇模式，「無線」與「有線」頁頂端都直接顯示相同設定卡片，兩頁同步。暫停條件不依賴是否接上 USB，有線與無線可選不同模式，例如有線關閉、無線僅遊戲；兩者共用遊戲套件清單。無線模式同時套用 TLS 與固定 TCP。WebUI 頁首會顯示暫停狀態。若升級後管理器仍顯示舊頁面，完全關閉並重開管理器即可重新載入。
+
+設定遊戲／橫屏暫停時：
+
+1. 開啟「無線」或「有線」頁，頂端皆有「遊戲與橫屏暫停」卡片。
+2. 分別設定「有線 USB 暫停」及「無線 TLS／固定 TCP 暫停」。選單變更會立即儲存，背景於下一個檢查週期套用。
+3. 使用前景遊戲模式時，把自己的遊戲套件名稱加入共用清單，一行一個，再按「儲存遊戲清單」。加入套件不會自動開啟暫停模式。
+4. 新增的無線暫停預設關閉；USB 暫停沿用舊偏好，新安裝預設關閉。升級不會自動把 USB 模式套用到無線。
+
+| 範例 | 有線 USB 暫停 | 無線 TLS／固定 TCP 暫停 |
+| --- | --- | --- |
+| 只在遊戲時暫停無線，USB 持續可用 | 關閉 | 前景遊戲 |
+| USB 只在遊戲暫停，無線也在影片橫屏暫停 | 前景遊戲 | 橫屏或前景遊戲 |
+| 所有 ADB 都在橫屏或遊戲暫停 | 橫屏或前景遊戲 | 橫屏或前景遊戲 |
+
+無線選單同時管理 TLS 與固定 TCP；TLS、TCP 尚未提供各自獨立的暫停模式。前景遊戲模式不會因單純 YouTube 橫屏觸發，除非自行把 YouTube 加進遊戲清單。遊戲退到背景後即不再符合遊戲條件。
+
+模組會在 RAM 記住自己暫停前已開啟的通道；離開條件後只恢復這些通道，原本關閉的通道保持關閉。TCP 暫停只更改執行中的埠，保留已儲存的固定埠設定。TLS 恢復後由 Android 分配埠號，可能與暫停前不同，需重新讀取連線位址。
+
+暫停期間信任 Wi-Fi 校正不會把 TLS 再次開啟。15／60 分鐘計時持續流逝，到期後不會因離開遊戲而重新開啟。使用模組手動關閉或切換通道時，該通道的待恢復狀態會取消。USB 手動覆寫持續至實體拔插，新的插入會重新評估。外部程序重新開啟通道時，模組保留此變更並顯示對應提示，避免互相反覆覆寫。暫時無法讀取前景／旋轉狀態時，已暫停的通道繼續暫停，等待下次確認。
+
+同次開機內重建常駐程序保留 RAM 的暫停擁有權。手機重新開機後 RAM 會清空，首次解鎖後仍依開機、自動化及固定埠偏好重新評估。
 
 MTP 切換會讀回實際 functions，非同步完成會在後續檢查確認，失敗約 15 秒後重試。手動重新啟用自動 MTP 會清除本次完成旗標。USB 與視窗輸出格式依 ROM 而異，無法確認實體連線時會略過 USB 自動操作。
 
@@ -122,7 +144,7 @@ USB_Auto（USB-智能控制）的常駐程序已在實機對照確認會重新�
 
 **背景查詢與儲存調整**
 
-主服務用 flock 防重入。健康狀態寫入 /dev/smart_adb_runtime/alive，以程序身分、存活狀態及最近 RAM 時戳判斷。舊永久 heartbeat 檔案可保留作歷史資料，0.3.0 不再每輪更新它。設定、錯誤與事件仍會保存於永久目錄。
+主服務用 flock 防重入，鎖由等待的父程序持有，主服務與子程序關閉繼承的鎖描述符，避免主服務終止後阻擋重新啟動。健康狀態寫入 /dev/smart_adb_runtime/alive，以程序身分、存活狀態及最近 RAM 時戳判斷。舊永久 heartbeat 檔案可保留作歷史資料，0.3.0 不再每輪更新它。設定、錯誤與事件仍會保存於永久目錄。
 
 USB 專用 tick 省略 Wi-Fi 名稱查詢。USB present 節點可讀且維持未接線時，略過例行 USB Binder 查詢，缺少節點則補查。為保留小米重連可靠性，wifi-events.sh 約每秒觀察 Wi-Fi 狀態，主服務仍定期校正 TLS。主迴圈每輪處理完成後等待五秒，實際反應時間也受系統查詢耗時影響。
 
@@ -145,12 +167,14 @@ adb connect TAILSCALE_IP:ADB_PORT
 | automatic、boot_start | Wi-Fi 自動化與開機偏好 |
 | usb_mode、usb_auto_on、usb_auto_off | USB 插入模式、舊信任偏好與拔除規則 |
 | usb_auto_mtp、usb_mtp_unlock | MTP 與解鎖等待 |
-| usb_pause_mode、game_list | 暫停模式與遊戲套件清單 |
+| usb_pause_mode | 有線 USB 暫停模式，off／game／landscape |
+| wireless_pause_mode | 無線 TLS／固定 TCP 暫停模式，獨立於 USB，預設 off |
+| game_list | 共用的前景遊戲套件清單 |
 | auto_copy、locale、tcp_port | 位址複製、介面語言與固定埠 |
 | deadline、timer_boot、timer_uptime | 限時工作階段 |
 | previous、runtime_active、usb_link | 自動化執行狀態 |
 | events、last_trigger | 最近事件與上次觸發 |
-| radio_error、usb_error、mtp_error | 最近操作錯誤 |
+| radio_error、usb_error、mtp_error、tcp_error、pause_error | 最近操作與暫停覆寫錯誤 |
 | wifi_generation | Wi-Fi 斷線代次 |
 | shortcut_requested、shortcut_status、shortcut_error | 桌面捷徑請求、結果與錯誤 |
 
@@ -178,11 +202,14 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 | Tailscale 連線逾時 | 確認兩端 Tailnet 狀態、路由、ACL 與 ADB 監聽埠 |
 | USB_PAUSE_OVERRIDDEN 或控制器衝突 | 停用 USB_Auto 等重複控制器並重開機，再拔插重新評估 |
 | MTP_PENDING | 等待非同步切換或重試，確認解鎖與 USB functions |
+| 找不到遊戲／橫屏設定或仍顯示舊頁面 | 無線／有線頁頂端皆有兩個獨立選單；完全關閉再重開管理器以重新載入 |
+| 已加入遊戲仍未暫停 | 確認遊戲在前景、套件名稱正確且已儲存，並分別啟用所需有線／無線模式 |
+| TLS_PAUSE_OVERRIDDEN／TCP_PAUSE_OVERRIDDEN | 暫停期間被外部重新開啟，模組保留此變更；檢查其他控制器與手動操作 |
 | 開關被重新改動 | 檢查其他 ADB 自動化工具或系統設定是否同時控制偵錯 |
 
 **實機驗證**
 
-測試平台為 Xiaomi 17 Ultra（2512BPNDAG）、Android 16、BakaSU 與小米桌面，日期為 2026-11-27。表中以本版已完成項目為主。
+測試平台為 Xiaomi 17 Ultra（2512BPNDAG）、Android 16、BakaSU 與小米桌面，日期為 2026-11-27。以下先保留 0.3.0 歷史驗證，再獨立列出 0.3.1 結果，未重新驗證的項目不算本版通過。
 
 | 0.3.0 項目 | 實測結果 |
 | --- | --- |
@@ -204,6 +231,29 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 
 0.3.0 尚未完成完整 60 分鐘、長時間耗電、Tailscale 跨網 ADB 端到端連線及其他 ROM／核心／管理器／桌面測試。鎖定安裝後首次解鎖才補建新捷徑也仍需實機驗證。先前 0.2.8 的 60 分鐘曾在第 3600 秒到期，但當時舊 LSPosed ADB_X 仍啟用，不能列為本版獨立通過項目。
 
+**0.3.1 全通道暫停實測（2026-11-27）**
+
+同一台 Xiaomi Android 16 實機，12 項主情境與 3 項 YouTube 播放情境均通過。由背景常駐服務自動套用規則，兩邊都啟用時 USB／TLS／TCP 會實際全部斷線；單獨啟用則保留另一邊。手機端獨立驗收程序保存結果並還原原設定。
+
+| 項目 | 結果 |
+| --- | --- |
+| 有線／無線獨立模式 | 僅 USB 暫停、僅無線暫停、USB 僅遊戲而無線橫屏三種設定均通過，另一邊維持原狀 |
+| Ninja 前景遊戲 | USB、TLS、TCP 全部關閉，adbd 無殘留監聽；離開恢復三個原本已開通道 |
+| TLS 單獨開啟 | 暫停／恢復 TLS，TCP 保持關閉；15 分鐘計時在暫停中持續流逝 |
+| TCP 單獨開啟 | 恢復原本 5555，TLS 保持關閉；儲存埠不被暫停覆寫 |
+| 原本全部關閉 | 離開遊戲仍維持關閉，信任 Wi-Fi 校正不誤開 |
+| 僅遊戲模式 | Settings 與 YouTube 橫屏不會觸發 |
+| 橫屏模式 | 90°／270° 均暫停，回直屏恢復 |
+| 暫停中手動關閉 | 取消通道待恢復狀態，離開後維持手動關閉 |
+| 暫停中 TLS 到期 | 採縮短裝置期限驗證真實到期路徑，離開後不再開啟；本次未重跑完整 15／60 分鐘 |
+| 常駐程序重建 | 同次開機終止後手動重啟服務，維持暫停並於離開後恢復；非自動監護重啟測試 |
+| YouTube 實際播放 | 媒體回報 PLAYING，影片畫面持續變化；橫屏模式暫停三通道，直屏恢復 |
+| WebUI | 19 項隔離瀏覽器檢查通過，使用模擬管理器橋接；另在手機確認兩個選單可見及無線設定指令可成功寫入 |
+| 連線與安裝一致性 | TLS 與 TCP 皆實際取得 shell；現行 16 檔與下次開機 15 檔逐一比對 ZIP，安裝器正常移除已執行的 customize.sh |
+| 資料保留 | 原信任 SSID、金鑰指紋、模式、語言、固定埠與遊戲清單已比對還原；測試影片最終為 PAUSED |
+
+本次未重跑完整 15／60 分鐘，亦未新增 0.3.1 重開機驗證。限時暫停／恢復樣本持續約 18 秒，到期邊界以縮短內部期限驗證。保留 0.3.0 的完整 15 分鐘等歷史結果，不將其列為本版新增驗證。實機腳本位於 tests/，會修改測試期間的偏好、切換前景／旋轉並暫停偵錯連線，已針對本次 Xiaomi 環境設計。執行時需要 Root、指定 Ninja 遊戲及 YouTube，應以手機端獨立程序執行，勿只依賴即將被關閉的 ADB 工作階段。腳本具有退出還原流程；受控測試仍應先另行保存設定。
+
 原始碼配置如下。
 
 ~~~text
@@ -212,6 +262,9 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 ├── LICENSE
 ├── shortcut/ShortcutInstaller.java
 ├── scripts/build-shortcut.ps1
+├── docs/releases/0.3.1.md
+├── tests/device-context-pause.sh
+├── tests/device-youtube-context-pause.sh
 └── module/
     ├── module.prop
     ├── customize.sh
@@ -222,6 +275,7 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
     ├── service.sh
     ├── control.sh
     ├── usb-rules.sh
+    ├── pause-rules.sh
     ├── extra.sh
     ├── uninstall.sh
     ├── LICENSE
@@ -231,7 +285,7 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
         └── language.js
 ~~~
 
-customize.sh 負責安裝時呼叫遷移與建立桌面捷徑；shortcut.sh 管理解鎖判斷、捷徑鎖與重試，ShortcutInstaller.java 使用 Android 捷徑 API 透過管理器開啟 WebUI；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作，usb-rules.sh 管理 USB 插入、MTP 與暫停擁有權，wifi-events.sh 記錄 Wi-Fi 斷線代次。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
+customize.sh 負責安裝時呼叫遷移與建立桌面捷徑；shortcut.sh 管理解鎖判斷、捷徑鎖與重試，ShortcutInstaller.java 使用 Android 捷徑 API 透過管理器開啟 WebUI；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作，usb-rules.sh 管理 USB 插入、MTP 與前景／旋轉辨識，pause-rules.sh 管理全通道暫停擁有權與恢復，wifi-events.sh 記錄 Wi-Fi 斷線代次。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
 
 JavaScript 可使用 Node.js 進行語法檢查。
 

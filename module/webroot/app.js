@@ -52,11 +52,14 @@ function render() {
     $('wirelessAddress').textContent=address||tr('等待可用連線位址');
     $('tailscaleAddress').textContent=tailscaleAddress||tr('等待可用連線位址');
     $('wirelessTailscaleAddress').textContent=tailscaleAddress||tr('等待可用連線位址');
-    $('fixedPort').checked=Number(state.tcp)>0;
-    $('settingsTcp').checked=Number(state.tcp)>0;
+    $('fixedPort').checked=Number(state.tcp_configured??state.tcp)>0;
+    $('settingsTcp').checked=Number(state.tcp_configured??state.tcp)>0;
     $('lastTrigger').textContent=state.last_trigger?tr('上次觸發 ')+state.last_trigger:tr('尚未觸發');
+    const pausedChannels=[state.usb_context_paused==='1'?'USB':'',state.context_paused==='1'?'TLS／TCP':''].filter(Boolean);
+    $('pauseStatus').textContent=state.pause_error?tr(state.pause_error):pausedChannels.length?tr('遊戲／橫屏暫停中')+' · '+pausedChannels.join('、'):'';
     $('usbMode').value=state.usb_mode||'off';
     $('usbPauseMode').value=state.usb_pause_mode||'off';
+    $('wirelessPauseMode').value=state.wireless_pause_mode||'off';
     if(document.activeElement!==$('gameList'))$('gameList').value=state.game_list||'';
     $('mtpStatus').textContent=state.mtp_error?tr(state.mtp_error):'';
     $('usbStatus').textContent=tr('USB 偵錯')+on(state.usb);
@@ -118,7 +121,7 @@ document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>{
     const args=b.dataset.arg?[b.dataset.arg]:[];
     if(b.dataset.call==='start'){
         args.push($('timerPause').value);
-        if(Number(state.tcp)>0){
+        if(Number(state.tcp_configured??state.tcp)>0){
             if(!confirm(tr('停用固定 TCP 並開始限時？')))return;
             args.push('switch');
         }
@@ -127,6 +130,7 @@ document.querySelectorAll('[data-call]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('[data-setting]').forEach(i=>i.onchange=()=>update('config',i.dataset.setting,i.checked?'1':'0'));
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
+    if(['wireless','wired'].includes(b.dataset.page))$(b.dataset.page).prepend($('pauseControls'));
     document.querySelectorAll('main').forEach(p=>p.hidden=p.id!==b.dataset.page);
     document.querySelectorAll('[data-page]').forEach(p=>p.setAttribute('aria-selected',String(p===b)));
     if(b.dataset.page==='wired')loadKeys();window.scrollTo(0,0);
@@ -146,7 +150,7 @@ $('fixedPort').onchange=()=>{
     const enable=$('fixedPort').checked;
     const port=enable?Number($('port').value):0;
     if(enable&&(!Number.isInteger(port)||port<1024||port>65535)){
-        $('fixedPort').checked=Number(state.tcp)>0;
+        $('fixedPort').checked=Number(state.tcp_configured??state.tcp)>0;
         $('error').textContent=tr('連接埠須介於 1024 至 65535');return;
     }
     switchTcp(port);
@@ -168,7 +172,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.3.0','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.3.1','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');
@@ -247,3 +251,5 @@ $('createShortcut').onclick=async()=>{
 $('usbMode').onchange=()=>update('config','usb_mode',$('usbMode').value);
 $('usbPauseMode').onchange=()=>update('config','usb_pause_mode',$('usbPauseMode').value);
 $('saveGameList').onclick=()=>update('set_game_list',encode($('gameList').value));
+
+$('wirelessPauseMode').onchange=()=>update('config','wireless_pause_mode',$('wirelessPauseMode').value);

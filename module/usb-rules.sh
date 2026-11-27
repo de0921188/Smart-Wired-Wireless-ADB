@@ -40,14 +40,20 @@ get_game_list() {
     fi
 }
 pause_context() {
-    case "$(setting usb_pause_mode off)" in
+    rotation_known=1
+    case "${1:-off}" in
         off) return 1;;
         landscape)
-            rotation=$(dumpsys window displays 2>/dev/null)
-            case "$rotation" in *mCurrentRotation=ROTATION_90*|*mCurrentRotation=ROTATION_270*) return 0;; esac;;
+            rotation=$(dumpsys window displays 2>/dev/null || true)
+            case "$rotation" in *mCurrentRotation=ROTATION_90*|*mCurrentRotation=ROTATION_270*) return 0;;
+                *mCurrentRotation=ROTATION_0*|*mCurrentRotation=ROTATION_180*) ;;
+                *) rotation_known=0;; esac;;
     esac
     foreground=$(dumpsys activity activities 2>/dev/null | awk '/topResumedActivity=/ {for(i=1;i<=NF;i++)if($i ~ /\//){split($i,a,"/");print a[1];exit}}')
-    [ -n "$foreground" ] && get_game_list | grep -Fxq -- "$foreground"
+    [ -n "$foreground" ] || return 2
+    if get_game_list | grep -Fxq -- "$foreground"; then return 0; fi
+    [ "$rotation_known" = 1 ] || return 2
+    return 1
 }
 usb_rules() {
     link=$(usb_connected)
@@ -66,7 +72,9 @@ usb_rules() {
     fi
     # The manual override lasts until a physical unplug.
     if [ ! -e "$ram/manual" ]; then
-        if pause_context; then
+        usb_context=0
+        pause_context "$(setting usb_pause_mode off)" || usb_context=$?
+        if [ "$usb_context" = 0 ]; then
             if [ -e "$ram/owned_pause" ] && [ "$(usb_current)" = 1 ]; then
                 touch "$ram/manual"
                 rm -f "$ram/owned_pause"
@@ -77,7 +85,7 @@ usb_rules() {
                 usb_change 0
                 touch "$ram/owned_pause"
             fi
-        else
+        elif [ "$usb_context" = 1 ]; then
             if [ -e "$ram/owned_pause" ]; then
                 usb_change 1
                 rm -f "$ram/owned_pause"

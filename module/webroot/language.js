@@ -169,8 +169,13 @@ Object.assign(translations,{"插入時開啟 USB ADB": ["Enable USB ADB on inser
 translations.USB_PAUSE_OVERRIDDEN=['USB debugging was re-enabled externally. Unplug to reset the override.','USB 调试被外部重新开启，拔插后重新评估'];
 translations['新增 USB 功能需自行啟用。遊戲清單使用套件名稱，一行一個。']=['Enable optional USB features as needed. Enter one game package per line.','新增 USB 功能需自行启用。游戏列表使用软件包名，每行一个。'];
 translations.USB_CONTROLLER_CONFLICT=['USB_Auto is enabled and may override USB rules. Disable it and restart before testing.','USB_Auto 仍启用，可能覆盖 USB 规则。请停用并重启后测试。'];
+Object.assign(translations,{"暫停 ADB（USB／TLS／TCP）": ["Pause ADB (USB / TLS / TCP)", "暂停 ADB（USB／TLS／TCP）"], "遊戲或橫屏時暫停已開啟的 ADB 通道，離開後恢復。計時到期或手動變更優先。": ["Pause active ADB channels during games or landscape. Restore on exit; timer expiry and manual changes take priority.", "游戏或横屏时暂停已开启的 ADB 通道，退出后恢复。计时到期或手动更改优先。"], "遊戲／橫屏暫停中": ["Paused for game / landscape", "游戏／横屏暂停中"], "TLS_PAUSE_OVERRIDDEN": ["TLS was re-enabled externally", "TLS 被外部重新开启"], "TCP_PAUSE_OVERRIDDEN": ["TCP was re-enabled externally", "TCP 被外部重新开启"]});
+Object.assign(translations,{"遊戲與橫屏暫停": ["Game and landscape pause", "游戏与横屏暂停"], "選擇模式後即套用 USB、TLS 與固定 TCP。遊戲套件每行一個，修改後請儲存。": ["The selected mode applies to USB, TLS and fixed TCP. Enter one game package per line, then save changes.", "选择模式后即适用 USB、TLS 与固定 TCP。游戏软件包每行一个，修改后请保存。"]});
+Object.assign(translations,{"有線 USB 暫停": ["Wired USB pause", "有线 USB 暂停"], "無線 TLS／固定 TCP 暫停": ["Wireless TLS / fixed TCP pause", "无线 TLS／固定 TCP 暂停"], "有線與無線可分別設定，遊戲套件清單共用。遊戲套件每行一個，修改後請儲存。": ["Wired and wireless modes are independent and share the game list. Enter one package per line, then save changes.", "有线与无线可分别设置，共用游戏列表。游戏软件包每行一个，修改后请保存。"]});
 function tr(text) {
     if(document.documentElement.lang==='zh-Hant'){
+        if(text==='TLS_PAUSE_OVERRIDDEN')return 'TLS 被外部重新開啟，已保留手動變更。';
+        if(text==='TCP_PAUSE_OVERRIDDEN')return 'TCP 被外部重新開啟，已保留手動變更。';
         if(text==='USB_CONTROLLER_CONFLICT')return 'USB_Auto 仍啟用，可能覆寫 USB 規則。請停用並重新啟動後測試。';
         if(text==='USB_PAUSE_OVERRIDDEN')return 'USB 偵錯被外部重新開啟，已停止重試，拔插後重新評估。';
     }

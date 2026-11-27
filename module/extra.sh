@@ -49,7 +49,7 @@ adb_ports() {
     ss -ltnp 2>/dev/null | awk '/"adbd"/ {n=split($4,p,":"); print p[n]}'
 }
 port_open() { adb_ports | grep -Fxq -- "$1"; }
-tcp_set() {
+tcp_apply() {
     old=$(getprop service.adb.tcp.port)
     case "$old" in ''|-1) old=0 ;; esac
     if [ "$old" != "$1" ] || { [ "$1" != 0 ] && ! port_open "$1"; }; then
@@ -71,6 +71,9 @@ tcp_set() {
         fi
     fi
     save tcp_error ''
+}
+tcp_set() {
+    tcp_apply "$1"
     save tcp_port "$1"
 }
 network=''
@@ -105,6 +108,7 @@ if [ "$1" = boot ] && [ ! -e "$state/ssids" ] && [ -n "$trusted" ] && [ "$(ap)" 
 fi
 setting() { value=$(read_value "$1"); printf '%s' "${value:-$2}"; }
  . "${0%/*}/usb-rules.sh"
+ . "${0%/*}/pause-rules.sh"
 case "$1" in
     release_wake)
         timer_release
@@ -113,7 +117,7 @@ case "$1" in
         save paused_session ""
         save previous pending
         save runtime_active "$(setting boot_start 1)"
-        if [ "$(setting boot_start 1)" = 1 ] && [ -n "$(read_value tcp_port)" ]; then
+        if [ "$(setting boot_start 1)" = 1 ] && [ -n "$(read_value tcp_port)" ] && [ ! -e "$ram/context_active" ]; then
             tcp_set "$(read_value tcp_port)"
         fi
         exit ;;
@@ -124,6 +128,7 @@ case "$1" in
     enable)
         save deadline 0
         timer_release
+        pause_cancel tls
         radio 1
         save paused_session ""
         save reason manual
@@ -158,7 +163,7 @@ case "$1" in
     config)
         case "${2:-}" in
             usb_mode) case "${3:-}" in off|trusted|any) save usb_mode "$3"; save usb_link pending; exit;; *) exit 2;; esac;;
-            usb_pause_mode) case "${3:-}" in off|game|landscape) save usb_pause_mode "$3"; exit;; *) exit 2;; esac;;
+            usb_pause_mode|wireless_pause_mode) case "${3:-}" in off|game|landscape) save "$2" "$3"; exit;; *) exit 2;; esac;;
         esac
         if [ "${2:-}" = locale ]; then
             case "${3:-}" in system|en|zh-CN|zh-Hant) save locale "$3"; exit ;; *) exit 2 ;; esac
@@ -183,6 +188,7 @@ case "$1" in
             pause_link
             save reason switched
         fi
+        pause_cancel tcp
         tcp_set "$2"
         exit ;;
     usb)
@@ -241,8 +247,12 @@ case "$1" in
         if [ -d "$conflict" ] && [ ! -e "$conflict/disable" ] && [ ! -e "$conflict/remove" ]; then
             emit usb_conflict USB_CONTROLLER_CONFLICT
         fi
+        emit context_paused "$(if [ -e "$ram/context_active" ]; then echo 1; else echo 0; fi)"
+        emit pause_error "$(read_value pause_error)"
         emit usb_mode "$(usb_mode)"
         emit usb_pause_mode "$(setting usb_pause_mode off)"
+        emit wireless_pause_mode "$(setting wireless_pause_mode off)"
+        emit usb_context_paused "$(if [ -e "$ram/owned_pause" ]; then echo 1; else echo 0; fi)"
         emit usb_auto_mtp "$(setting usb_auto_mtp 0)"
         emit usb_mtp_unlock "$(setting usb_mtp_unlock 1)"
         emit game_list "$(get_game_list)"
@@ -259,6 +269,7 @@ case "$1" in
 
         emit tls "$(getprop service.adb.tls.port)"
         emit tcp "$(getprop service.adb.tcp.port)"
+        emit tcp_configured "$(read_value tcp_port)"
         emit current "$network"
         emit trusted "$(read_value ssids)"
         emit remaining "$((end > now ? end - now : 0))"
@@ -287,8 +298,11 @@ case "$1" in
 
         exit ;;
     tick)
+        pause_active=0
+        if [ "${2:-all}" != usb ] && { [ "$(setting runtime_active 1)" = 1 ] || [ -e "$ram/context_active" ]; }; then pause_wireless; fi
         if [ "$end" -gt 0 ] && [ "${2:-all}" != usb ]; then
                 if [ "$now" -ge "$end" ]; then
+                    pause_cancel tls
                     radio 0
                     timer_release
                     pause_link
@@ -298,7 +312,7 @@ case "$1" in
                 else
                     timer_hold "$((end - now))"
                 fi
-        elif [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != usb ]; then
+        elif [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != usb ] && [ "$pause_active" = 0 ]; then
             if [ "$automatic" = 1 ] && [ "$link_state" != unknown ] &&
                 [ "$session" != "$(read_value paused_session)" ]; then
                 desired=0
