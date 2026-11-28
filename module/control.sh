@@ -5,6 +5,9 @@ umask 077
 if [ "${1:-}" = shortcut ]; then
     exec /system/bin/sh "${0%/*}/shortcut.sh" retry
 fi
+if [ "${1:-}" = packages ]; then
+    CLASSPATH="${0%/*}/lib/shortcut.dex" exec app_process /system/bin org.qingcode.smartadb.ShortcutInstaller packages
+fi
 state=/data/adb/smart_wired_wireless_adb
 mkdir -p "$state"
 if [ "${1:-}" != "--locked" ]; then
@@ -56,25 +59,38 @@ case "$1" in
         minutes=${2:-15}
         case "$minutes" in 15|60) ;; *) exit 2 ;; esac
         tcp=$(getprop service.adb.tcp.port)
+        live_tcp=$tcp
+        before_tls=$(settings get global adb_wifi_enabled)
         if [ -r "$ram/pause_tcp" ]; then read -r tcp < "$ram/pause_tcp"; fi
         if [ "${tcp:-0}" -gt 0 ]; then
             [ "${4:-}" = switch ] || { echo '請先停用固定 TCP 模式，再啟動 TLS 限時計時' >&2; exit 1; }
             [ -w /sys/power/wake_lock ] || exit 1
-            pause_cancel tcp
-            tcp_set 0
+            if ! tcp_apply 0; then tcp_apply "${live_tcp:-0}"; exit 1; fi
+        fi
+        target_ready() {
+            radio 1 || return 1
+            i=0
+            while [ "$i" -lt 8 ]; do
+                port_open "$(getprop service.adb.tls.port)" && return 0
+                i=$((i+1))
+                sleep 1
+            done
+            return 1
+        }
+        if ! target_ready || ! timer_hold "$((minutes * 60))"; then
+            if [ "$before_tls" = 0 ]; then radio 0; fi
+            if [ "${live_tcp:-0}" -gt 0 ]; then tcp_apply "$live_tcp"; fi
+            echo '無法啟動限時 TLS' >&2
+            exit 1
         fi
         pause_cancel tls
-        timer_hold "$((minutes * 60))"
-        save deadline "$((now + minutes * 60))"
+        pause_cancel tcp
+        rm -f "$ram/profile_tcp"
+        save deadline "$(($(date +%s) + minutes * 60))"
         save timer_boot "$(cat /proc/sys/kernel/random/boot_id)"
         uptime=$(cut -d. -f1 /proc/uptime)
         save timer_uptime "$((uptime + minutes * 60))"
-        if ! radio 1; then
-            save deadline 0
-            timer_release
-            echo '無法開啟 TLS 無線偵錯' >&2
-            exit 1
-        fi
+        if [ "${tcp:-0}" -gt 0 ]; then save last_tcp_port "$tcp"; save tcp_port 0; fi
         if [ "${3:-temporary}" = permanent ]; then save automatic 0; fi
         save reason timed
         log_event "已啟動限時 $minutes 分鐘" ;;

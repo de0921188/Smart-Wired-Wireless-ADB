@@ -184,6 +184,11 @@ function tr(text) {
     if(!values)return text;
     return document.documentElement.lang==='en'?values[0]:document.documentElement.lang==='zh-CN'?values[1]:text;
 }
+Object.assign(translations,{'選取已安裝的 App':['Choose installed apps','选择已安装的 App'],'搜尋套件':['Search packages','搜索包名'],'橫屏例外套件':['Landscape exceptions','横屏例外应用'],'儲存橫屏例外':['Save landscape exceptions','保存横屏例外']});
+Object.assign(translations,{'目前信任網路的自動化':['Current trusted network rule','当前受信网络规则'],'沿用預設':['Use default','使用默认值'],'開啟 TLS':['Enable TLS','开启 TLS'],'改用固定 TCP':['Use fixed TCP','改用固定 TCP'],'關閉自動 TLS':['Turn off automatic TLS','关闭自动 TLS']});
+Object.assign(translations,{'信任網路使用固定 TCP':['Trusted network uses fixed TCP','信任网络使用固定 TCP'],'信任網路已關閉自動 TLS':['Automatic TLS disabled on this network','信任网络已关闭自动 TLS'],'儲存基地台清單':['Save access points','保存接入点列表'],'BSSID（每行一個，留空接受所有基地台）':['BSSIDs (one per line, leave empty for all access points)','BSSID（每行一个，留空接受所有接入点）']});
+Object.assign(translations,{'外觀':['Appearance','外观'],'主題色':['Accent color','主题色'],'翡翠綠':['Jade','翡翠绿'],'海洋藍':['Ocean','海洋蓝'],'紫羅蘭':['Violet','紫罗兰'],'琥珀金':['Amber','琥珀金'],'玫瑰紅':['Rose','玫瑰红']});
+Object.assign(translations,{'取消':['Cancel','取消']});
 const staticText=[];
 const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
 while(walker.nextNode()){

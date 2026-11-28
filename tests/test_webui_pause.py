@@ -86,19 +86,54 @@ window.ksu={exec(command,options,callback){
  check('configured TCP remains enabled while paused',$('fixedPort').checked&&$('settingsTcp').checked);
  fixture.usb_context_paused='1';fixture.context_paused='0';await refresh();
  check('USB-only pause banner',$('pauseStatus').textContent.includes('USB')&&!$('pauseStatus').textContent.includes('TLS'));
- fixture.usb_context_paused='0';fixture.context_paused='1';await refresh();
+ fixture.usb_context_paused='0';fixture.context_paused='1';fixture.tls_paused='1';await refresh();
  check('wireless-only pause banner',$('pauseStatus').textContent.includes('TLS')&&!$('pauseStatus').textContent.includes('USB'));
+ fixture.tcp_configured='6789';fixture.last_tcp_port='6789';await refresh();
+ check('custom TCP port survives refresh',$('port').value==='6789');
+ $('gameList').value='com.example.pending';$('gameList').oninput();$('gameList').blur();await refresh();
+ check('unfocused draft survives refresh',$('wirelessGameList').value==='com.example.pending');
+ fixture.context_paused='1';fixture.tls_paused='0';fixture.tcp_paused='0';await refresh();
+ check('context alone does not claim paused channels',$('pauseStatus').textContent==='');
+ fixture.usb_conflict='USB_CONTROLLER_CONFLICT';await refresh();
+ check('controller conflict is visible',$('usbConflict').textContent.includes('USB_Auto'));
  fixture.locale='en';await refresh();
  check('English separate labels',document.body.textContent.includes('Wireless pause mode')&&document.body.textContent.includes('USB pause mode'));
  fixture.locale='zh-CN';await refresh();
  check('Simplified separate labels',document.body.textContent.includes('无线暂停模式')&&document.body.textContent.includes('USB 暂停模式'));
+ page('settings');
+ const colors=new Set();
+ for(const option of $('theme').options){
+  $('theme').value=option.value;
+  $('theme').onchange();
+  const accent=getComputedStyle($('openDiagnostics')).backgroundColor;
+  colors.add(accent);
+  check('stored and rendered theme '+option.value,localStorage.getItem('smart-adb.theme')===option.value&&document.documentElement.dataset.theme===option.value);
+ }
+ check('five distinct primary colors',colors.size===5);
+ for(const name of ['status','wireless','wired','settings']){
+  page(name);
+  check('mobile width fits '+name,document.documentElement.scrollWidth<=innerWidth);
+ }
+ page('settings');
+ const themeTrigger=selectButtons.get($('theme'));
+ themeTrigger.click();
+ check('theme popup opens',selectDialog.open);
+ selectOptions.children[1].click();await new Promise(resolve=>setTimeout(resolve,50));
+ check('theme popup changes color',document.documentElement.dataset.theme==='blue'&&!selectDialog.open);
+ const trigger=selectButtons.get($('wirelessPauseMode'));
+ page('wireless');trigger.click();
+ check('wireless uses themed popup',selectDialog.open&&selectOptions.children.length===3);
+ selectOptions.children[0].click();await pauseSaveQueue;
+ check('popup saves independent mode',fixture.wireless_pause_mode==='off');
+ trigger.click();cancelSelect.click();
+ check('cancel closes themed popup',!selectDialog.open);
  document.body.dataset.result=JSON.stringify({ok:true,checks:passed});
  }catch(e){document.body.dataset.result=JSON.stringify({ok:false,error:e.message,checks:passed});}
 })();
 </script>"""
  html=html.replace('</html>',tests+'</html>')
  pagefile=folder/'test.html';pagefile.write_bytes(html.encode('utf-8'))
- command=[args.chrome,'--headless=new','--disable-gpu','--disable-extensions','--no-first-run','--disable-background-networking','--user-data-dir='+str(folder/'profile'),'--virtual-time-budget=15000','--dump-dom',pagefile.as_uri()]
+ command=[args.chrome,'--headless=new','--window-size=360,800','--disable-gpu','--disable-extensions','--no-first-run','--disable-background-networking','--user-data-dir='+str(folder/'profile'),'--virtual-time-budget=15000','--dump-dom',pagefile.as_uri()]
  result=subprocess.run(command,capture_output=True,timeout=50,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
  document=result.stdout.decode('utf-8',errors='replace')
  (folder/'result.html').write_bytes(document.encode('utf-8'))
@@ -107,7 +142,7 @@ window.ksu={exec(command,options,callback){
  import html as html_module
  data=json.loads(html_module.unescape(match.group(1)))
  output=root/'test-results';output.mkdir(exist_ok=True)
- (output/'webui-independent-off-0.3.2.json').write_bytes(json.dumps(data,ensure_ascii=False,indent=2).encode('utf-8'))
+ (output/'webui-development.json').write_bytes(json.dumps(data,ensure_ascii=False,indent=2).encode('utf-8'))
  print(json.dumps(data,ensure_ascii=False))
  return 0 if data['ok'] else 1
 if __name__=='__main__':sys.exit(main())

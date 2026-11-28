@@ -1,8 +1,11 @@
 const $ = id => document.getElementById(id);
 let sequence=0, busy=false, state={}, address='', tailscaleAddress='', expiry;
 const pendingPauseModes=new Map();
+let apsNetwork=null,apsDirty=false;
+let excludeDirty=false;
+let gameDraft=null,portEdited=false;
 let pauseSaveQueue=Promise.resolve(),pauseSaveSequence=0;
-const actions=new Set(['set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
+const actions=new Set(['profile_aps','wifi_profile','landscape_exclude','packages','set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const quote=s=>"'"+String(s).replaceAll("'","'\\''")+"'";
@@ -36,6 +39,20 @@ function render() {
     const active=ready(state.tcp)?state.tcp:state.wifi==='1'&&ready(state.tls)?state.tls:'';
     address=active&&state.ip?state.ip+':'+active:'';
     tailscaleAddress=active&&state.tailscale_ip?state.tailscale_ip+':'+active:'';
+    const preferred=Number(state.last_tcp_port)>0?state.last_tcp_port:Number(state.tcp_configured)>0?state.tcp_configured:'5555';
+    if(!portEdited)$('port').value=preferred;
+    if(!excludeDirty)$('excludeApps').value=state.landscape_exclude||'';
+    $('wifiProfile').disabled=!(state.trusted||'').split('\n').includes(state.current)||!state.current;
+    if(document.activeElement!==$('wifiProfile'))$('wifiProfile').value=state.wifi_profile||'default';
+    if(apsNetwork!==state.current){apsDirty=false;apsNetwork=state.current;}
+    if(!apsDirty)$('profileAps').value=state.profile_aps||'';
+    $('saveAps').disabled=$('wifiProfile').disabled;
+    $('usbConflict').textContent=state.usb_conflict?tr(state.usb_conflict):'';
+    const endpoints=$('endpoints');
+    endpoints.replaceChildren();
+    for(const [label,p] of [['TLS',state.wifi==='1'&&state.tls],['TCP',state.tcp]]){
+        if(ready(p)&&state.ip)endpoints.append(button(label+' · '+state.ip+':'+p,()=>copy('adb connect '+state.ip+':'+p)));
+    }
     $('copyConnect').hidden=!address;
     $('resumeMonitor').hidden=state.runtime!=='0';
     $('why').textContent=tr(reasonText[state.reason]||'尚無觸發紀錄')+' · TCP '+(ready(state.tcp)?tr('監聽中'):Number(state.tcp)>0?tr('等待監聽'):tr('已關閉'))+' · TLS '+(ready(state.tls)?tr('監聽中'):tr('未監聽'));
@@ -57,7 +74,7 @@ function render() {
     $('fixedPort').checked=Number(state.tcp_configured??state.tcp)>0;
     $('settingsTcp').checked=Number(state.tcp_configured??state.tcp)>0;
     $('lastTrigger').textContent=state.last_trigger?tr('上次觸發 ')+state.last_trigger:tr('尚未觸發');
-    const pausedChannels=[state.usb_context_paused==='1'?'USB':'',state.context_paused==='1'?'TLS／TCP':''].filter(Boolean);
+    const pausedChannels=[state.usb_context_paused==='1'?'USB':'',state.tls_paused==='1'?'TLS':'',state.tcp_paused==='1'?'TCP':''].filter(Boolean);
     $('pauseStatus').textContent=state.pause_error?tr(state.pause_error):pausedChannels.length?tr('遊戲／橫屏暫停中')+' · '+pausedChannels.join('、'):'';
     $('usbMode').value=state.usb_mode||'off';
     for(const [id,key] of [['usbPauseMode','usb_pause_mode'],['wirelessPauseMode','wireless_pause_mode']]){
@@ -66,7 +83,7 @@ function render() {
         else if(document.activeElement!==$(id))$(id).value=state[key]||'off';
     }
     for(const id of ['gameList','wirelessGameList']){
-        if(document.activeElement!==$(id))$(id).value=state.game_list||'';
+        if(document.activeElement!==$(id))$(id).value=gameDraft??state.game_list??'';
     }
     $('mtpStatus').textContent=state.mtp_error?tr(state.mtp_error):'';
     $('usbStatus').textContent=tr('USB 偵錯')+on(state.usb);
@@ -77,7 +94,7 @@ function render() {
         return event?event[1]+' '+tr(event[2]):line;
     }).join('\n'):tr('尚無事件');
 }
-const reasonText={manual:'手動開啟',trusted:'信任 Wi-Fi 自動開啟',outside:'已離開信任 Wi-Fi',expired:'計時到期，等待重連',paused:'已暫停到重連',timed:'限時開啟',switched:'已切換固定 TCP'};
+const reasonText={network_tcp:'信任網路使用固定 TCP',network_off:'信任網路已關閉自動 TLS',manual:'手動開啟',trusted:'信任 Wi-Fi 自動開啟',outside:'已離開信任 Wi-Fi',expired:'計時到期，等待重連',paused:'已暫停到重連',timed:'限時開啟',switched:'已切換固定 TCP'};
 let epoch=0, reading=false, sampled=0;
 function drawRemaining(){
     const left=Math.max(0,Number(state.remaining||0)-Math.floor((performance.now()-sampled)/1000));
@@ -110,7 +127,10 @@ async function update(action,...args){
     try{
         await run(action,...args);
         await refresh();
-        if(['enable','start','tcp'].includes(action)&&state.auto_copy==='1'&&address)copy(address);
+        if(['enable','start','tcp'].includes(action)&&state.auto_copy==='1'&&state.ip){
+            const p=action==='tcp'?args[0]:state.tls;
+            if(Number(p)>0&&(state.ports||'').split(/\s+/).includes(p))copy(state.ip+':'+p);
+        }
         $('error').textContent=state.automation_error||state.tcp_error||'';
     }catch(e){$('error').textContent=e.message;try{await refresh();}catch{}}
     finally{busy=false;if(control?.matches('button,input,select'))control.disabled=false;}
@@ -178,7 +198,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.3.2','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.3.3','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');
@@ -254,9 +274,51 @@ $('createShortcut').onclick=async()=>{
     finally{busy=false;$('createShortcut').disabled=false;}
 };
 
+$('port').oninput=()=>{portEdited=true;};
+for(const id of ['gameList','wirelessGameList'])$(id).oninput=()=>{
+    gameDraft=$(id).value;
+    $(id==='gameList'?'wirelessGameList':'gameList').value=gameDraft;
+};
+async function saveGames(id){
+    const value=$(id).value;
+    await update('set_game_list',encode(value));
+    if(state.game_list===value&&gameDraft===value)gameDraft=null;
+}
+$('profileAps').oninput=()=>{apsDirty=true;};
+$('saveAps').onclick=async()=>{
+    const value=$('profileAps').value.trim();
+    await update('profile_aps',encode(value),encode(state.wifi_session));
+    if(state.profile_aps===value)apsDirty=false;
+};
+$('wifiProfile').onchange=()=>update('wifi_profile',$('wifiProfile').value,encode(state.wifi_session));
+$('excludeApps').oninput=()=>{excludeDirty=true;};
+$('saveExclude').onclick=async()=>{
+    const value=$('excludeApps').value.trim();
+    await update('landscape_exclude',encode(value));
+    if(state.landscape_exclude===value&&$('excludeApps').value.trim()===value)excludeDirty=false;
+};
+$('appSearch').oninput=()=>{
+    const query=$('appSearch').value.trim().toLowerCase();
+    for(const item of $('apps').children)item.hidden=!item.textContent.toLowerCase().includes(query);
+};
+$('listApps').onclick=async()=>{
+    try{
+        const names=(await run('packages')).trim().split('\n').filter(Boolean);
+        const list=$('apps');list.replaceChildren();
+        for(const row of names){
+            const [name,label]=row.split('\t');
+            list.append(button(label?label+' · '+name:name,()=>{
+            const field=$('wirelessGameList');
+            field.value=[...new Set([...field.value.split('\n').filter(Boolean),name])].join('\n');
+            field.oninput();
+            }));
+        }
+        $('appSearch').oninput();
+    }catch(e){$('error').textContent=e.message;}
+};
 $('usbMode').onchange=()=>update('config','usb_mode',$('usbMode').value);
 
-$('saveGameList').onclick=()=>update('set_game_list',encode($('gameList').value));
+$('saveGameList').onclick=()=>saveGames('gameList');
 
 
 
@@ -277,4 +339,85 @@ function savePauseMode(id,key){
 }
 $('usbPauseMode').onchange=()=>savePauseMode('usbPauseMode','usb_pause_mode');
 $('wirelessPauseMode').onchange=()=>savePauseMode('wirelessPauseMode','wireless_pause_mode');
-$('saveWirelessGameList').onclick=()=>update('set_game_list',encode($('wirelessGameList').value));
+$('saveWirelessGameList').onclick=()=>saveGames('wirelessGameList');
+
+const themePicker=$('theme');
+function applyTheme(value){
+    themePicker.value=value;
+    if(!themePicker.value)themePicker.value='jade';
+    document.documentElement.dataset.theme=themePicker.value;
+}
+try{applyTheme(localStorage.getItem('smart-adb.theme')||'jade');}catch{applyTheme('jade');}
+themePicker.onchange=()=>{
+    applyTheme(themePicker.value);
+    try{localStorage.setItem('smart-adb.theme',themePicker.value);}catch{}
+};
+
+const selectDialog=document.createElement('dialog');
+selectDialog.className='select-dialog';
+const selectTitle=document.createElement('h2');
+selectTitle.id='selectDialogTitle';
+selectDialog.setAttribute('aria-labelledby',selectTitle.id);
+const selectOptions=document.createElement('div');
+selectOptions.className='select-options';
+selectOptions.setAttribute('role','radiogroup');
+const cancelSelect=button('',()=>selectDialog.close());
+cancelSelect.className='select-cancel';
+selectDialog.append(selectTitle,selectOptions,cancelSelect);
+document.body.append(selectDialog);
+let activeSelect=null;
+const selectButtons=new Map();
+function syncSelectButtons(){
+    for(const [select,trigger] of selectButtons){
+        trigger.textContent=select.selectedOptions[0]?.textContent||'';
+        trigger.disabled=select.disabled;
+    }
+}
+function openSelect(select,trigger){
+    if(select.disabled)return;
+    activeSelect=select;
+    selectTitle.textContent=select.closest('label')?.firstChild.textContent.trim()||select.id;
+    cancelSelect.textContent=tr('取消');
+    selectOptions.replaceChildren();
+    for(const option of select.options){
+        const row=button(option.textContent,()=>{
+            select.value=option.value;
+            select.dispatchEvent(new Event('change',{bubbles:true}));
+            syncSelectButtons();
+            selectDialog.close();
+        });
+        row.setAttribute('role','radio');
+        row.setAttribute('aria-checked',String(option.selected));
+        row.disabled=option.disabled;
+        selectOptions.append(row);
+    }
+    selectDialog.showModal();
+    trigger.setAttribute('aria-expanded','true');
+    (selectOptions.querySelector('[aria-checked=true]')||cancelSelect).focus();
+}
+for(const select of document.querySelectorAll('select')){
+    const trigger=button('',()=>openSelect(select,trigger));
+    trigger.type='button';
+    trigger.className='select-trigger';
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.setAttribute('aria-expanded','false');
+    select.classList.add('themable-select');
+    select.tabIndex=-1;
+    select.after(trigger);
+    selectButtons.set(select,trigger);
+}
+selectDialog.addEventListener('close',()=>{
+    const trigger=selectButtons.get(activeSelect);
+    trigger?.setAttribute('aria-expanded','false');
+    trigger?.focus();
+    activeSelect=null;
+});
+selectDialog.addEventListener('click',event=>{
+    if(event.target===selectDialog){
+        const rect=selectDialog.getBoundingClientRect();
+        if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)selectDialog.close();
+    }
+});
+const renderState=render;
+render=function(){renderState();syncSelectButtons();};
+syncSelectButtons();

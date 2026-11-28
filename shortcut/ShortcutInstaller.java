@@ -45,6 +45,20 @@ public final class ShortcutInstaller {
             getContext.setAccessible(true);
             Context system = (Context) getContext.invoke(thread);
             String action = args.length == 0 ? "ensure" : args[0];
+            if ("packages".equals(action)) {
+                PackageManager pm = system.getPackageManager();
+                Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                java.util.TreeMap<String, String> apps = new java.util.TreeMap<>();
+                for (android.content.pm.ResolveInfo row : pm.queryIntentActivities(launcher, 0)) {
+                    String pkg = row.activityInfo.packageName;
+                    String label = String.valueOf(row.loadLabel(pm)).replaceAll("[\\p{Cntrl}]", " ");
+                    apps.put(pkg, label);
+                }
+                for (java.util.Map.Entry<String, String> app : apps.entrySet()) {
+                    System.out.println(app.getKey() + "\t" + app.getValue());
+                }
+                return;
+            }
             for (String manager : MANAGERS) {
                 Context context;
                 ActivityInfo webUi;

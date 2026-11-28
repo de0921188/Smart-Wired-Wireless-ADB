@@ -1,6 +1,6 @@
 id=smart_wired_wireless_adb
 name=Smart Wired & Wireless ADB
-version=0.3.2
-versionCode=16
+version=0.3.3
+versionCode=17
 author=QingCode
 description=繁體中文 ADB 狀態、Wi-Fi 信任、USB 授權、固定 TCP 與開機自動化

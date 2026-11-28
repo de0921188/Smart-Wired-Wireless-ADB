@@ -1,5 +1,15 @@
 # Smart Wired & Wireless ADB
 
+### 0.3.3 新增與修正
+
+在「設定 → 外觀 → 主題色」可選翡翠綠、海洋藍、紫羅蘭、琥珀金或玫瑰紅。色彩隨系統明暗調整，選擇保存在目前 WebUI 的本機儲存空間。
+
+- 狀態頁可分別複製目前監聽中的 TLS 與固定 TCP 連線指令。固定埠會記住上次使用的號碼。
+- 在無線頁的「目前信任網路的自動化」選擇 TLS、固定 TCP 或關閉自動 TLS。可每行填一個基地台 BSSID，留空沿用 SSID 判斷。固定 TCP 規則離開時會回復由該規則變更的埠。
+- 在無線頁點選已安裝的 App，可搜尋桌面 App 的名稱或套件名，選好後儲存遊戲清單。橫屏例外可每行填入一個套件，例如 `com.google.android.youtube`。明確加入遊戲清單的套件仍依遊戲規則暫停。
+- 有線頁可顯示 USB_Auto 衝突提示。暫停提示分別顯示 USB、TLS、TCP。遊戲清單草稿在分頁切換與輪詢間保留。
+- 所有下拉選單使用跟隨主題的彈窗，選取標記、背景與邊框統一。\n\n- 同次開機重建服務會保留目前連線的手動暫停。Wi-Fi 觀察程序可在主服務中止後重新檢查到期計時。完整 15 分鐘已在主服務停止下驗證；60 分鐘未完成，耗電數據待補。
+
 由 QingCode 維護的 KernelSU 模組，透過管理器內的 WebUI 管理 USB ADB、TLS 無線偵錯、固定 TCP 連接埠與信任 Wi-Fi 自動化。介面提供繁體中文、簡體中文、英文與跟隨系統語言。
 
 | 項目 | 內容 |
@@ -7,11 +17,11 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.2 |
-| 版本碼 | 16 |
+| 目前版本 | 0.3.3 |
+| 版本碼 | 17 |
 | 授權 | Apache-2.0 |
 
-0.3.2 安裝檔請從 [v0.3.2 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.2) 下載 [Smart-Wired-Wireless-ADB-0.3.2.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.2/Smart-Wired-Wireless-ADB-0.3.2.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.2.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+0.3.3 安裝檔請從 [v0.3.3 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.3) 下載 [Smart-Wired-Wireless-ADB-0.3.3.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.3/Smart-Wired-Wireless-ADB-0.3.3.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.3.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
 
 WebUI 的操作分為四個分頁。
 
@@ -38,7 +48,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.2.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.3.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -51,7 +61,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.2.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.3.3.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -320,3 +330,4 @@ Shell 會使用 Android /system/bin/sh 與 KernelSU BusyBox 執行，裝置上�
 本專案依 Apache License 2.0 授權，完整條文見 LICENSE。
 
 管理器整合方式可參考 KernelSU 官方文件。[模組文件](https://kernelsu.org/guide/module.html)、[WebUI 文件](https://kernelsu.org/guide/module-webui.html)
+\n## 0.3.3 本次驗收（2026-11-28）\n\n同 SSID 重連自動 TLS、TCP 切換失敗後原埠取得 shell、YouTube 橫屏實播例外均已在小米驗證。主服務中止後完整 15 分鐘於第 903 秒觀察到 TLS 關閉與原監聽埠消失。期間面板 OFF 與 AOD DOZE 交替。60 分鐘途中螢幕 ON 使腳本退出，未完成驗收，依使用者要求停止且還原設定。本機 WebUI 49 項檢查通過，屬模擬 KSU 橋接測試。詳細範圍及限制見 [0.3.3 release notes](docs/releases/0.3.3.md)。\n

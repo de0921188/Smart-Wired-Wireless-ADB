@@ -54,6 +54,10 @@ pause_wireless() {
         # Runtime suspension never overwrites the user's configured TCP port.
         if [ -r "$ram/pause_tcp" ]; then
             read -r original_tcp < "$ram/pause_tcp"
+            if [ -r "$ram/profile_tcp" ] && [ "$(network_profile)" != tcp ]; then
+                read -r original_tcp managed < "$ram/profile_tcp"
+                rm -f "$ram/profile_tcp"
+            fi
             tcp_apply "$original_tcp"
             pause_cancel tcp
         fi

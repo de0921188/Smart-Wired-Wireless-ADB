@@ -41,17 +41,19 @@ get_game_list() {
 }
 pause_context() {
     rotation_known=1
+    landscape=0
     case "${1:-off}" in
         off) return 1;;
         landscape)
             rotation=$(dumpsys window displays 2>/dev/null || true)
-            case "$rotation" in *mCurrentRotation=ROTATION_90*|*mCurrentRotation=ROTATION_270*) return 0;;
+            case "$rotation" in *mCurrentRotation=ROTATION_90*|*mCurrentRotation=ROTATION_270*) landscape=1; [ -s "$state/landscape_exclude" ] || return 0;;
                 *mCurrentRotation=ROTATION_0*|*mCurrentRotation=ROTATION_180*) ;;
                 *) rotation_known=0;; esac;;
     esac
     foreground=$(dumpsys activity activities 2>/dev/null | awk '/topResumedActivity=/ {for(i=1;i<=NF;i++)if($i ~ /\//){split($i,a,"/");print a[1];exit}}')
     [ -n "$foreground" ] || return 2
     if get_game_list | grep -Fxq -- "$foreground"; then return 0; fi
+    if [ "$landscape" = 1 ] && ! grep -Fxq -- "$foreground" "$state/landscape_exclude"; then return 0; fi
     [ "$rotation_known" = 1 ] || return 2
     return 1
 }
