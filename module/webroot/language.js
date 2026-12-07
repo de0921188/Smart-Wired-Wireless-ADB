@@ -175,6 +175,9 @@ Object.assign(translations,{"有線 USB 暫停": ["Wired USB pause", "有线 USB
 Object.assign(translations,{"無線 ADB 遊戲與橫屏暫停": ["Wireless ADB game and landscape pause", "无线 ADB 游戏与横屏暂停"], "有線 USB 遊戲與橫屏暫停": ["Wired USB game and landscape pause", "有线 USB 游戏与横屏暂停"], "無線暫停模式": ["Wireless pause mode", "无线暂停模式"], "USB 暫停模式": ["USB pause mode", "USB 暂停模式"], "只控制 TLS 與固定 TCP。有線 USB 請至「有線」頁設定。": ["Controls TLS and fixed TCP only. Configure USB in Wired.", "仅控制 TLS 与固定 TCP。有线 USB 请到「有线」分页设置。"], "只控制 USB 偵錯。無線 TLS／TCP 請至「無線」頁設定。": ["Controls USB debugging only. Configure TLS / TCP in Wireless.", "仅控制 USB 调试。无线 TLS／TCP 请到「无线」分页设置。"], "遊戲套件清單共用；暫停模式各自儲存。修改清單後請儲存。": ["The game list is shared; pause modes are saved separately. Save game-list changes.", "共用游戏列表；暂停模式分别保存。修改列表后请保存。"], "離開遊戲或橫屏後，只恢復此通道原本已開啟的狀態。": ["On exit, restore only this channel if it was originally enabled.", "退出游戏或横屏后，仅恢复此通道原先已开启的状态。"]});
 function tr(text) {
     if(document.documentElement.lang==='zh-Hant'){
+        if(text==='SHORTCUT_MANAGER_NOT_FOUND')return '找不到已啟用的 WebUI 管理器，請在主使用者開啟管理器後重試。';
+        if(text==='SHORTCUT_CREATE_FAILED')return '捷徑建立失敗，詳情已保存至 shortcut_diagnostics.log。';
+        if(text==='SHORTCUT_INVALID_MANAGER')return '管理器套件名稱無效。';
         if(text==='TLS_PAUSE_OVERRIDDEN')return 'TLS 被外部重新開啟，已保留手動變更。';
         if(text==='TCP_PAUSE_OVERRIDDEN')return 'TCP 被外部重新開啟，已保留手動變更。';
         if(text==='USB_CONTROLLER_CONFLICT')return 'USB_Auto 仍啟用，可能覆寫 USB 規則。請停用並重新啟動後測試。';
@@ -189,6 +192,11 @@ Object.assign(translations,{'目前信任網路的自動化':['Current trusted n
 Object.assign(translations,{'信任網路使用固定 TCP':['Trusted network uses fixed TCP','信任网络使用固定 TCP'],'信任網路已關閉自動 TLS':['Automatic TLS disabled on this network','信任网络已关闭自动 TLS'],'儲存基地台清單':['Save access points','保存接入点列表'],'BSSID（每行一個，留空接受所有基地台）':['BSSIDs (one per line, leave empty for all access points)','BSSID（每行一个，留空接受所有接入点）']});
 Object.assign(translations,{'外觀':['Appearance','外观'],'主題色':['Accent color','主题色'],'翡翠綠':['Jade','翡翠绿'],'海洋藍':['Ocean','海洋蓝'],'紫羅蘭':['Violet','紫罗兰'],'琥珀金':['Amber','琥珀金'],'玫瑰紅':['Rose','玫瑰红']});
 Object.assign(translations,{'取消':['Cancel','取消']});
+Object.assign(translations,{
+ 'SHORTCUT_MANAGER_NOT_FOUND':['No enabled WebUI manager found. Open the KernelSU manager in the main user and retry.','未找到已启用的 WebUI 管理器，请在主用户打开管理器后重试。'],
+ 'SHORTCUT_CREATE_FAILED':['Shortcut creation failed. Details are saved in shortcut_diagnostics.log.','快捷方式创建失败，详情保存在 shortcut_diagnostics.log。'],
+ 'SHORTCUT_INVALID_MANAGER':['Invalid manager package name.','管理器包名无效。']
+});
 const staticText=[];
 const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
 while(walker.nextNode()){

@@ -198,7 +198,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.3.3','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.3.4','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');

@@ -143,6 +143,11 @@ case "$1" in
         save initialized_boot "$boot_id"
         exit ;;
     resume_monitor)
+        configured_tcp=$(read_value tcp_port)
+        if [ "${end:-0}" -eq 0 ] && [ ! -e "$ram/context_active" ] &&
+            [ ! -e "$ram/pause_tcp" ] && [ "${configured_tcp:-0}" -gt 0 ]; then
+            tcp_apply "$configured_tcp" || exit 1
+        fi
         save runtime_active 1
         save previous pending
         exit ;;
@@ -202,6 +207,21 @@ case "$1" in
             rm -f "$ram/profile_tcp"
         fi
         save "$2" "$3"
+        # Enabling automation after a boot that skipped it must also activate
+        # this boot's monitoring. Disabling boot_start still affects next boot.
+        case "$2:$3" in
+            automatic:1|boot_start:1)
+                if [ "$(setting runtime_active 1)" != 1 ]; then
+                    configured_tcp=$(read_value tcp_port)
+                    if [ "${end:-0}" -eq 0 ] && [ ! -e "$ram/context_active" ] &&
+                        [ ! -e "$ram/pause_tcp" ] && [ "${configured_tcp:-0}" -gt 0 ]; then
+                        tcp_apply "$configured_tcp" || exit 1
+                    fi
+                    save runtime_active 1
+                    save previous pending
+                    log_event '已恢復本次自動化監測'
+                fi ;;
+        esac
         case "$2" in
             automatic) save previous pending ;;
             usb_auto_mtp) rm -f "$ram/mtp_done" "$ram/mtp_retry" ;;

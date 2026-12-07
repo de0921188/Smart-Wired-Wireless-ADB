@@ -1,5 +1,12 @@
 # Smart Wired & Wireless ADB
 
+### 0.3.4 新增與修正
+
+- 支援熱安裝的 KernelSU 管理器可在同一次開機啟用模組及 WebUI。更新時交接原有背景程序，解鎖後建立或更新桌面捷徑。
+- 修正 Android Toybox 程序清單格式差異，改善改名的 WebUI 管理器的捷徑相容性。捷徑失敗時可在設定重試及查看本機診斷。
+- 本次開機曾略過自動化時，重新啟用信任 Wi-Fi 或開機自動化會恢復本次監測。
+- 已在平板、小米 17 Ultra 和 POCO X4 GT 完成熱更新、桌面捷徑開啟與背景監測驗收。完整 60 分鐘計時本版未測。[三台裝置實測與限制](docs/releases/0.3.4.md)。
+
 ### 0.3.3 新增與修正
 
 2026-11-28 已更新同版附件，修正冷啟動時先閃預設綠再套用保存主題。重裝最新 ZIP 後生效，請使用更新後的 SHA256SUMS.txt。
@@ -10,7 +17,9 @@
 - 在無線頁的「目前信任網路的自動化」選擇 TLS、固定 TCP 或關閉自動 TLS。可每行填一個基地台 BSSID，留空沿用 SSID 判斷。固定 TCP 規則離開時會回復由該規則變更的埠。
 - 在無線頁點選已安裝的 App，可搜尋桌面 App 的名稱或套件名，選好後儲存遊戲清單。橫屏例外可每行填入一個套件，例如 `com.google.android.youtube`。明確加入遊戲清單的套件仍依遊戲規則暫停。
 - 有線頁可顯示 USB_Auto 衝突提示。暫停提示分別顯示 USB、TLS、TCP。遊戲清單草稿在分頁切換與輪詢間保留。
-- 所有下拉選單使用跟隨主題的彈窗，選取標記、背景與邊框統一。\n\n- 同次開機重建服務會保留目前連線的手動暫停。Wi-Fi 觀察程序可在主服務中止後重新檢查到期計時。完整 15 分鐘已在主服務停止下驗證；60 分鐘未完成，耗電數據待補。
+- 所有下拉選單使用跟隨主題的彈窗，選取標記、背景與邊框統一。
+
+- 同次開機重建服務會保留目前連線的手動暫停。Wi-Fi 觀察程序可在主服務中止後重新檢查到期計時。完整 15 分鐘已在主服務停止下驗證；60 分鐘未完成，耗電數據待補。
 
 由 QingCode 維護的 KernelSU 模組，透過管理器內的 WebUI 管理 USB ADB、TLS 無線偵錯、固定 TCP 連接埠與信任 Wi-Fi 自動化。介面提供繁體中文、簡體中文、英文與跟隨系統語言。
 
@@ -19,11 +28,11 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.3 |
-| 版本碼 | 17 |
+| 目前版本 | 0.3.4 |
+| 版本碼 | 18 |
 | 授權 | Apache-2.0 |
 
-0.3.3 安裝檔請從 [v0.3.3 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.3) 下載 [Smart-Wired-Wireless-ADB-0.3.3.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.3/Smart-Wired-Wireless-ADB-0.3.3.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.3.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+0.3.4 安裝檔請從 [v0.3.4 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.4) 下載 [Smart-Wired-Wireless-ADB-0.3.4.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.4/Smart-Wired-Wireless-ADB-0.3.4.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.4.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
 
 WebUI 的操作分為四個分頁。
 
@@ -36,7 +45,7 @@ WebUI 的操作分為四個分頁。
 
 診斷畫面提供 RAM 中的背景健康狀態、實際監聽資訊、最近事件與報告複製。區域 IP 從 wlan0 讀取，Tailscale IP 從 tailscale0 讀取，各自提供 ADB 位址複製按鈕。
 
-執行環境需要具備 Root 與模組支援的 KernelSU、可開啟模組 WebUI 的管理器，以及提供 settings、cmd wifi、dumpsys usb、getprop、setprop、ss 等指令的 Android 系統。腳本使用 KernelSU 內建的 BusyBox。限時計時另需要可寫入的 /sys/power/wake_lock 與 /sys/power/wake_unlock。已實測平台為 Xiaomi 17 Ultra、Android 16，其他 ROM 的指令輸出與核心支援情況需要另外驗證。
+執行環境需要具備 Root 與模組支援的 KernelSU、可開啟模組 WebUI 的管理器，以及提供 settings、cmd wifi、dumpsys usb、getprop、setprop、ss 等指令的 Android 系統。腳本使用 KernelSU 內建的 BusyBox。限時計時另需要可寫入的 /sys/power/wake_lock 與 /sys/power/wake_unlock。本版熱安裝已在 平板、小米 17 Ultra（Android 16）與 POCO X4 GT（Android 13）驗證。其他 ROM、核心或管理器的相容性依其實際支援而定。
 
 本專案的控制流程由 KernelSU 腳本與 WebUI 執行。系統產生配對碼後，使用者將配對資料填入 WebUI，組合並複製 adb pair 指令。
 
@@ -50,7 +59,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.3.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.4.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -63,14 +72,14 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.3.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.3.4.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
 
 1. 在 KernelSU 管理器的模組頁選取本機產生的 ZIP。
 2. 確認安裝資訊中的名稱、作者與模組 ID。
-3. 重開機並完成首次解鎖。
+3. 安裝器支援熱安裝時，安裝完成即可從管理器開啟 WebUI。首次解鎖後會啟動背景服務並建立桌面捷徑。若安裝器顯示待更新或要求重開機，請完成重開機及首次解鎖。
 4. 點選桌面自動建立的 Smart Wired & Wireless ADB 捷徑開啟 WebUI，或從管理器進入。
 5. 停用其他會控制 ADB 的模組或背景程序，重新開機後再設定信任 Wi-Fi 與 USB 規則。
 
@@ -200,7 +209,7 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
 
 遷移備份位於 /data/adb/smart_wired_wireless_adb-backups。舊設定目錄 /data/adb/adbx_webui 亦保留供回復。遷移程式中的舊 ID 用於辨識既有安裝。
 
-升級目前的新 ID 版本時，可在管理器重新安裝本機產生的套件，再重開機與首次解鎖。若要連同結束偵錯一起移除模組，可先透過 WebUI 關閉 TLS、停用固定 TCP，再使用 KernelSU 的移除流程。卸載腳本會清理新 ID 的設定目錄，遷移備份保留供使用者管理。
+升級目前的新 ID 版本時，可在管理器重新安裝本機產生的套件，依安裝結果立即使用或完成重開機與首次解鎖。若要連同結束偵錯一起移除模組，可先透過 WebUI 關閉 TLS、停用固定 TCP，再使用 KernelSU 的移除流程。卸載腳本會清理新 ID 的設定目錄，遷移備份保留供使用者管理。
 
 問題排查可從診斷頁的心跳、錯誤與監聽資訊開始。
 
@@ -303,6 +312,7 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
     ├── shortcut.sh
     ├── lib/shortcut.dex（建置產物）
     ├── wifi-events.sh
+    ├── hotinstall.sh
     ├── service.sh
     ├── control.sh
     ├── usb-rules.sh
@@ -316,7 +326,7 @@ RAM 目錄 /dev/smart_adb_runtime 保存主服務鎖、健康時戳、手動覆�
         └── language.js
 ~~~
 
-customize.sh 負責安裝時呼叫遷移與建立桌面捷徑；shortcut.sh 管理解鎖判斷、捷徑鎖與重試，ShortcutInstaller.java 使用 Android 捷徑 API 透過管理器開啟 WebUI；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作，usb-rules.sh 管理 USB 插入、MTP 與前景／旋轉辨識，pause-rules.sh 管理全通道暫停擁有權與恢復，wifi-events.sh 記錄 Wi-Fi 斷線代次。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
+customize.sh 負責遷移與請求 KernelSU 熱安裝；hotinstall.sh 在新版檔案生效後交接背景程序，service.sh 於解鎖後安排桌面捷徑；shortcut.sh 管理解鎖判斷、捷徑鎖與重試，ShortcutInstaller.java 使用 Android 捷徑 API 透過管理器開啟 WebUI；migrate.sh 執行備份與舊 ID 退役；service.sh 等待開機及首次解鎖後，每五秒呼叫控制層。control.sh 負責鎖、狀態寫入與控制入口，extra.sh 提供自動化、USB 金鑰、網路清單與診斷操作，usb-rules.sh 管理 USB 插入、MTP 與前景／旋轉辨識，pause-rules.sh 管理全通道暫停擁有權與恢復，wifi-events.sh 記錄 Wi-Fi 斷線代次。WebUI 透過管理器的 ksu.exec 呼叫控制入口。
 
 JavaScript 可使用 Node.js 進行語法檢查。
 
@@ -332,7 +342,10 @@ Shell 會使用 Android /system/bin/sh 與 KernelSU BusyBox 執行，裝置上�
 本專案依 Apache License 2.0 授權，完整條文見 LICENSE。
 
 管理器整合方式可參考 KernelSU 官方文件。[模組文件](https://kernelsu.org/guide/module.html)、[WebUI 文件](https://kernelsu.org/guide/module-webui.html)
-\n## 0.3.3 本次驗收（2026-11-28）\n\n同 SSID 重連自動 TLS、TCP 切換失敗後原埠取得 shell、YouTube 橫屏實播例外均已在小米驗證。主服務中止後完整 15 分鐘於第 903 秒觀察到 TLS 關閉與原監聽埠消失。期間面板 OFF 與 AOD DOZE 交替。60 分鐘途中螢幕 ON 使腳本退出，未完成驗收，依使用者要求停止且還原設定。本機 WebUI 49 項檢查通過，屬模擬 KSU 橋接測試。詳細範圍及限制見 [0.3.3 release notes](docs/releases/0.3.3.md)。\n
+\n## 0.3.3 本次驗收（2026-11-28）
+
+同 SSID 重連自動 TLS、TCP 切換失敗後原埠取得 shell、YouTube 橫屏實播例外均已在小米驗證。主服務中止後完整 15 分鐘於第 903 秒觀察到 TLS 關閉與原監聽埠消失。期間面板 OFF 與 AOD DOZE 交替。60 分鐘途中螢幕 ON 使腳本退出，未完成驗收，依使用者要求停止且還原設定。本機 WebUI 49 項檢查通過，屬模擬 KSU 橋接測試。詳細範圍及限制見 [0.3.3 release notes](docs/releases/0.3.3.md)。
+
 ## 0.3.3 啟動主題修正（2026-11-28）
 
 修正從桌面捷徑冷啟動時，先顯示預設翡翠綠、等待主要腳本載入後才套用保存主題的閃色。頁面現在於樣式繪製前讀取 localStorage，驗證為五種支援值後立即套用，無效值或儲存不可用時沿用預設色。
@@ -342,3 +355,19 @@ Shell 會使用 Android /system/bin/sh 與 KernelSU BusyBox 執行，裝置上�
 正式版重開機驗收亦已完成。版本 0.3.3／版本碼 17、WebUI 關於與載入檔案確認正確；重開機後原翡翠綠保存，五色可切換，有線及無線主題彈窗正常，背景程序心跳持續更新，TLS 與 TCP 正常監聽。
 
 本次沿用 0.3.3 版本與附件名稱，重新下載 ZIP 並以更新後的 SHA256SUMS.txt 核對。已安裝舊附件的使用者可重新安裝新版附件。Release 下方的啟動修正提交連結提供本次完整原始碼，v0.3.3 標籤保留初次發布狀態。
+
+
+## 管理器改名後的桌面捷徑相容性修正
+
+捷徑偵測可從已安裝套件的 Activity 宣告尋找已啟用的 WebUI 入口，捷徑以管理器本身名義註冊，支援 reSukiSU 等管理器隱藏後的隨機套件名。保留原有管理器優先順序，補上其他已安裝的 WebUI 入口。
+
+建立失敗時畫面顯示簡短錯誤，完整框架警告與例外保存在 /data/adb/smart_wired_wireless_adb/shortcut_diagnostics.log。小米缺少 theme_compatibility.xml 的警告會留在診斷檔，捷徑建立結果仍以實際狀態回覆為準。
+
+本次已確認 POCO X4 GT、Android 13 的 ReSukiSU v4.1.0-spoofed 使用隨機套件名，包含 WebUIActivity。修正版可從 WebUI 設定重試建立捷徑。POCO 實測 r3 安裝時成功註冊到改名 reSukiSU 套件；使用者確認可從新桌面捷徑開啟。初版相容包曾誤認鎖屏畫報的通用 WebUiActivity，r3 已限縮至 .ui.webui.WebUIActivity 並停用該錯誤捷徑。舊 WebUI 在重開機載入新版前，仍可能保留舊錯誤文字。
+
+
+## 開機後啟用自動化的監測恢復修正
+
+若開機時未啟用自動化，本次監測原先會維持暫停，即使之後開啟「開機首次解鎖後執行自動化」，也未立即恢復信任 Wi-Fi 規則。現在開啟 Wi-Fi 自動化或開機自動化時，會一併恢復本次監測。關閉開機自動化仍只影響下次開機，手動暫停到重連的工作階段保留。
+
+POCO 現場已確認背景程序存活、runtime_active=0 與 boot_start=1 的組合。套用修正後 runtime_active=1，已確認一次 同 SSID 重連由背景自動開啟 TLS。本版未重跑完整 Wi-Fi 重連矩陣。

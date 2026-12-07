@@ -14,8 +14,10 @@ save() {
     printf '%s\n' "$2" > "$state/$1.new"
     mv "$state/$1.new" "$state/$1"
 }
+trace="$state/shortcut_diagnostics.log"
+: > "$trace"
 helper() {
-    CLASSPATH="$mod/lib/shortcut.dex" app_process /system/bin org.qingcode.smartadb.ShortcutInstaller "$1"
+    CLASSPATH="$mod/lib/shortcut.dex" app_process /system/bin org.qingcode.smartadb.ShortcutInstaller "$1" 2>>"$trace"
 }
 case "$action" in
     auto|install|retry|remove) ;;
@@ -34,16 +36,18 @@ if [ "$action" = remove ]; then
     helper remove
     exit
 fi
-if ! status=$(helper status 2>&1); then
+if ! status=$(helper status); then
     save shortcut_status 'FAILED'
-    save shortcut_error "$status"
-    printf '%s\n' "$status" >&2
+    issue=SHORTCUT_CREATE_FAILED
+    if grep -q "^SHORTCUT_ERROR SHORTCUT_MANAGER_NOT_FOUND$" "$trace"; then issue=SHORTCUT_MANAGER_NOT_FOUND; fi
+    save shortcut_error "$issue"
+    printf '%s\n' "$issue" >&2
     exit 1
 fi
 manager=$(printf '%s\n' "$status" | sed -n 's/^STATUS [A-Z]* //p' | tail -1)
 case "$manager" in
-    com.resukisu.resukisu|me.weishu.kernelsu|com.rifsxd.ksunext) ;;
-    *) save shortcut_error "$status"; exit 1 ;;
+    ""|*[!a-zA-Z0-9_.]*) save shortcut_error SHORTCUT_INVALID_MANAGER; echo SHORTCUT_INVALID_MANAGER >&2; exit 1 ;;
+    *) ;;
 esac
 # Xiaomi exposes its desktop shortcut permission as app-op 10017.
 # Match the manager's own shortcut flow; do not alter other permissions.
@@ -53,10 +57,10 @@ if [ -n "$(getprop ro.miui.ui.version.name)$(getprop ro.mi.os.version.name)" ]; 
         exit 1
     fi
 fi
-if ! result=$(helper ensure 2>&1); then
+if ! result=$(helper ensure); then
     save shortcut_status 'FAILED'
-    save shortcut_error "$result"
-    printf '%s\n' "$result" >&2
+    save shortcut_error SHORTCUT_CREATE_FAILED
+    printf '%s\n' SHORTCUT_CREATE_FAILED >&2
     exit 1
 fi
 case "$result" in

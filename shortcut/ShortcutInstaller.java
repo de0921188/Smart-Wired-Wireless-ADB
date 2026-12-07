@@ -19,6 +19,10 @@ import android.os.Looper;
 import android.system.Os;
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.LinkedHashSet;
 
 public final class ShortcutInstaller {
     private static final String MODULE_ID = "smart_wired_wireless_adb";
@@ -59,7 +63,8 @@ public final class ShortcutInstaller {
                 }
                 return;
             }
-            for (String manager : MANAGERS) {
+            retireIncorrectGalleryShortcut(system);
+            for (String manager : discoverManagers(system)) {
                 Context context;
                 ActivityInfo webUi;
                 try {
@@ -117,11 +122,60 @@ public final class ShortcutInstaller {
                 }
                 System.exit(0);
             }
-            throw new IllegalStateException("No supported KernelSU WebUI manager found");
+            System.err.println("SHORTCUT_ERROR SHORTCUT_MANAGER_NOT_FOUND");
+            throw new IllegalStateException("No enabled KernelSU WebUI activity found");
         } catch (Throwable error) {
             error.printStackTrace(System.err);
             System.exit(1);
         }
+    }
+
+    private static void retireIncorrectGalleryShortcut(Context system) {
+        // An early compatibility build mistook Glance's generic WebUiActivity
+        // for a manager. Retire only the shortcut created by that build.
+        try {
+            Context gallery = system.createPackageContext(
+                "com.miui.android.fashiongallery", Context.CONTEXT_IGNORE_SECURITY);
+            ShortcutManager shortcuts = gallery.getSystemService(ShortcutManager.class);
+            for (ShortcutInfo shortcut : shortcuts.getPinnedShortcuts()) {
+                Intent intent = shortcut.getIntent();
+                ComponentName component = intent == null ? null : intent.getComponent();
+                if (SHORTCUT_ID.equals(shortcut.getId()) && component != null
+                        && "glance.ui.sdk.webUi.WebUiActivity".equals(component.getClassName())
+                        && intent.getData() != null
+                        && ("kernelsu://webui/" + MODULE_ID + "?id=" + MODULE_ID)
+                            .equals(intent.getData().toString())) {
+                    shortcuts.disableShortcuts(Collections.singletonList(SHORTCUT_ID));
+                    shortcuts.removeDynamicShortcuts(Collections.singletonList(SHORTCUT_ID));
+                }
+            }
+        } catch (PackageManager.NameNotFoundException missing) {
+            // Gallery is optional.
+        } catch (RuntimeException error) {
+            System.err.println("Unable to retire the old incorrect shortcut: " + error);
+        }
+    }
+
+    private static List<String> discoverManagers(Context system) {
+        LinkedHashSet<String> candidates = new LinkedHashSet<>();
+        Collections.addAll(candidates, MANAGERS);
+        List<String> discovered = new ArrayList<>();
+        PackageManager packages = system.getPackageManager();
+        for (PackageInfo installed : packages.getInstalledPackages(PackageManager.GET_ACTIVITIES)) {
+            if (installed.activities == null || !installed.applicationInfo.enabled) {
+                continue;
+            }
+            for (ActivityInfo activity : installed.activities) {
+                if (activity.enabled
+                        && activity.name.toLowerCase(Locale.ROOT).endsWith(".ui.webui.webuiactivity")) {
+                    discovered.add(installed.packageName);
+                    break;
+                }
+            }
+        }
+        Collections.sort(discovered);
+        candidates.addAll(discovered);
+        return new ArrayList<>(candidates);
     }
 
     private static ActivityInfo findWebUi(Context context, String manager)
@@ -130,7 +184,8 @@ public final class ShortcutInstaller {
             manager, PackageManager.GET_ACTIVITIES);
         if (info.activities != null) {
             for (ActivityInfo activity : info.activities) {
-                if (activity.name.endsWith(".WebUIActivity")) {
+                if (activity.name.toLowerCase(Locale.ROOT).endsWith(".ui.webui.webuiactivity")
+                        && activity.enabled && info.applicationInfo.enabled) {
                     return activity;
                 }
             }

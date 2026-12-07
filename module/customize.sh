@@ -5,8 +5,11 @@ if ! "$busybox" flock -x "$migration_lock" /system/bin/sh "$MODPATH/migrate.sh";
     abort "Smart Wired & Wireless ADB settings migration failed"
 fi
 ui_print "- Smart Wired & Wireless ADB settings ready"
-if shortcut_result=$(sh "$MODPATH/shortcut.sh" install 2>&1); then
-    ui_print "- WebUI desktop shortcut: $shortcut_result"
-else
-    ui_print "- Shortcut unavailable; retry from WebUI Settings after unlock"
+if [ "${KSU_HAS_HOT_INSTALL:-false}" = true ]; then
+    export MODULE_HOT_INSTALL_REQUEST=true
+    export MODULE_HOT_RUN_SCRIPT=hotinstall.sh
+    ui_print "- Hot install requested; WebUI shortcut setup follows activation"
+    return 0
 fi
+
+ui_print "- Activation and desktop shortcut setup will follow the next boot"
