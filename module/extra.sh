@@ -109,6 +109,38 @@ profile_key() { printf 'network_%s' "$(printf '%s' "$network" | sha256sum | cut 
 network_profile() {
     if trusted_now; then setting "$(profile_key)" default; else printf default; fi
 }
+recover_wireless_daemon() {
+    # Some USB gadget implementations stop the shared adbd on USB disable.
+    # Restart only a stopped daemon with a wireless transport already authorized.
+    [ "$link_state" = connected ] && [ "$(getprop init.svc.adbd)" = stopped ] || return 0
+    tls_enabled=$(settings get global adb_wifi_enabled 2>/dev/null)
+    tls_ready=$(getprop persist.adb.tls_server.enable)
+    case "$tls_enabled:$tls_ready" in
+        1:1|0:0|0:) ;;
+        *) return 0 ;; # Let Android finish applying its TLS setting.
+    esac
+
+    configured_tcp=$(setting tcp_port 0)
+    live_tcp=$(getprop service.adb.tcp.port)
+    tcp_enabled=0
+    if [ "${live_tcp:-0}" -gt 0 ] && {
+        [ "$live_tcp" = "$configured_tcp" ] ||
+        { [ "${profile:-default}" = tcp ] && [ "$live_tcp" = "$(setting last_tcp_port 5555)" ]; }
+    }; then tcp_enabled=1; fi
+    [ "$tls_ready" = 1 ] || [ "$tcp_enabled" = 1 ] || return 0
+
+    read -r daemon_uptime unused < /proc/uptime
+    daemon_uptime=${daemon_uptime%%.*}
+    retry=0
+    [ ! -r "$ram/adbd_retry" ] || read -r retry < "$ram/adbd_retry"
+    [ "$daemon_uptime" -ge "$retry" ] || return 0
+    printf '%s\n' "$((daemon_uptime + 15))" > "$ram/adbd_retry"
+    if setprop ctl.start adbd; then
+        log_event '無線 ADB 服務已停止，已要求系統恢復監聽'
+    else
+        log_event '無線 ADB 服務恢復失敗，等待重試'
+    fi
+}
 remember_link() { save previous "$network"; save link_session "$session"; }
 pause_link() { remember_link; save paused_session "$session"; }
 end=${end:-0}
@@ -420,13 +452,21 @@ case "$1" in
                     [ "$network" != "$(read_value previous)" ] ||
                     [ "$actual" != "$desired" ]; then
                     radio "$desired"
-                    if [ "$profile" = tcp ]; then save reason network_tcp; elif [ "$profile" = off ]; then save reason network_off; elif [ "$desired" = 1 ]; then save reason trusted; else save reason outside; fi
+                    case "$profile:$desired:$actual" in
+                        tcp:*) save reason network_tcp; event='信任 Wi-Fi 規則使用固定 TCP' ;;
+                        off:*) save reason network_off; event='信任 Wi-Fi 規則停用 TLS' ;;
+                        *:1:0) save reason trusted; event='信任 Wi-Fi 已開啟 TLS 開關' ;;
+                        *:1:*) save reason trusted; event='信任 Wi-Fi 的 TLS 開關已開啟' ;;
+                        *:0:1) save reason outside; event='已離開信任 Wi-Fi，模組已關閉 TLS' ;;
+                        *) save reason outside; event='已離開信任 Wi-Fi，TLS 開關原已關閉' ;;
+                    esac
                     remember_link
                     save paused_session ""
                     save last_trigger "$(date '+%m-%d %H:%M:%S') $network"
-                    log_event '已套用信任 Wi-Fi 規則'
+                    log_event "$event"
                 fi
             fi
+            recover_wireless_daemon
         fi
         if [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != wifi ]; then usb_rules; fi
         exit ;;

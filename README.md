@@ -1,5 +1,12 @@
 # Smart Wired & Wireless ADB
 
+### 0.3.5 新增與修正
+
+- 充電器連線不會觸發 USB 偵錯或 MTP 自動化，只有確認 USB 資料枚舉後才套用插線規則。
+- 信任模式要求仍有 Android 已授權並被模組標為信任的金鑰。實際電腦的金鑰由 Android 在 ADB 握手時驗證。
+- USB 切換造成共用 adbd 停止時，模組會依現有無線規則恢復 TLS 或已設定的固定 TCP。診斷紀錄也會標示關閉與恢復的原因。
+- 小米 17 Ultra 已驗證充電器與電腦資料線的不同結果。紅米 Note 11T Pro 已驗證實體拔線、信任 Wi-Fi 重連與三分鐘未充電熄屏待機期間的無線恢復。完整 60 分鐘計時本版未測。[實測、測試限制及下載資訊](docs/releases/0.3.5.md)。
+
 ### 0.3.4 新增與修正
 
 - 支援熱安裝的 KernelSU 管理器可在同一次開機啟用模組及 WebUI。更新時交接原有背景程序，解鎖後建立或更新桌面捷徑。
@@ -28,11 +35,11 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.4 |
-| 版本碼 | 18 |
+| 目前版本 | 0.3.5 |
+| 版本碼 | 19 |
 | 授權 | Apache-2.0 |
 
-0.3.4 安裝檔請從 [v0.3.4 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.4) 下載 [Smart-Wired-Wireless-ADB-0.3.4.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.4/Smart-Wired-Wireless-ADB-0.3.4.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.4.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+0.3.5 安裝檔請從 [v0.3.5 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.5) 下載 [Smart-Wired-Wireless-ADB-0.3.5.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.5/Smart-Wired-Wireless-ADB-0.3.5.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.5.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
 
 WebUI 的操作分為四個分頁。
 
@@ -59,7 +66,7 @@ Windows PowerShell 可在專案根目錄執行。
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.4.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.5.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -72,7 +79,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.4.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.3.5.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -122,7 +129,7 @@ adb connect PHONE_IP:5555
 
 | 選項 | 行為與預設 |
 | --- | --- |
-| 插入時開啟 USB ADB | 關閉、僅信任金鑰、不限信任金鑰三選一。升級時沿用舊 usb_auto_on 偏好，沒有舊偏好時預設關閉 |
+| 插入時開啟 USB ADB | 關閉、有信任的授權金鑰才啟用、不限信任金鑰三選一。升級時沿用舊 usb_auto_on 偏好，沒有舊偏好時預設關閉 |
 | 拔除 USB 時自動關閉 | 獨立選項，沿用既有值，新安裝預設關閉 |
 | 插入後自動切換 MTP | 預設關閉，每次插入確認成功後記錄完成，重新插入或重新啟用選項會重新評估 |
 | 解鎖後才切換 MTP | 預設開啟，需同時啟用自動 MTP。無法確認已解鎖時繼續等待 |
@@ -130,7 +137,7 @@ adb connect PHONE_IP:5555
 | 無線 TLS／固定 TCP 暫停 | 獨立設定，預設關閉；可選前景遊戲或橫屏或前景遊戲，同時管理 TLS 與固定 TCP |
 | 遊戲套件清單 | 每行一個套件名稱，需按儲存。初始提供常見套件，可自行編輯或清空 |
 
-USB 信任使用 Android 已授權主機金鑰的 MD5 指紋。信任模式在仍有已授權且設為信任的金鑰時允許開啟 USB 偵錯，手機無法據此辨識目前接線的電腦。不限信任金鑰模式省略模組的信任清單判斷，實際連線授權仍由 Android 處理。重新產生電腦金鑰後需重新確認指紋。
+自動開啟 USB ADB 和自動切換 MTP 都需先偵測到 USB 資料枚舉。一般充電器即使顯示 USB 已連接，沒有資料枚舉也不觸發。USB 信任使用 Android 已授權主機金鑰的 MD5 指紋。信任模式在仍有已授權且設為信任的金鑰時允許開啟 USB 偵錯，手機無法據此辨識目前接線的電腦。不限信任金鑰模式省略模組的信任清單判斷，實際連線授權仍由 Android 處理。重新產生電腦金鑰後需重新確認指紋。
 
 前景遊戲模式只比對目前前景套件，遊戲退到背景後便可恢復。橫屏或前景遊戲模式也會在實際螢幕旋轉至 90°／270° 時暫停，因此 YouTube 等影片應用的橫屏也會觸發。只希望遊戲觸發時，請選前景遊戲模式，並確認影片應用沒有列入遊戲清單。
 
