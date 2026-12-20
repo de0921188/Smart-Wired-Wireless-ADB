@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Try USB ADB, trusted Wi-Fi automation, and TCP port settings in a browser simulation.">
+<title>Smart Wired &amp; Wireless ADB · Demo</title>
+<link rel="stylesheet" href="./demo.css">
+<script src="./demo.js" defer></script>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="./"><span class="brand-icon" aria-hidden="true">›_</span> Smart ADB</a>
+<nav aria-label="Project"><a data-t="install" href="#install">Install</a><a href="https://github.com/de0921188/Smart-Wired-Wireless-ADB">GitHub ↗</a>
+<select id="language" aria-label="Language"><option value="en">English</option><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option></select></nav>
+</header>
+<main>
+<section class="hero">
+<p class="eyebrow">KERNELSU MODULE / <span>INTERACTIVE DEMO</span></p>
+<h1>Smart Wired<br>&amp; Wireless ADB</h1>
+<p class="intro" data-t="intro">For Android developers switching between a USB cable and Wi-Fi. Try the debugging workflow in your browser before installing the module.</p>
+<a class="primary" data-t="try" href="#demo">Try the demo ↓</a>
+</section>
+<section class="console" id="demo" aria-labelledby="title">
+<header class="console-head"><div><p class="eyebrow">WEBUI / DEMO</p><h2 id="title" data-t="panel">ADB control panel</h2></div><button id="reset" type="button" data-t="reset">Reset demo</button></header>
+<p class="notice" data-t="notice">Demo only. All controls simulate ADB in this browser. They cannot control or connect to your phone.</p>
+<div class="channels">
+<div><span>USB ADB</span><strong id="usb-state">Off</strong></div>
+<div><span>Wi-Fi TLS</span><strong id="wifi-state">Off</strong></div>
+<div><span>TCP</span><strong id="tcp-state">Off</strong></div>
+</div>
+<div class="workbench">
+<div class="controls">
+<section class="control">
+<div><h3>USB ADB</h3><p data-t="usbInfo">Toggle debugging on a simulated USB data connection.</p></div>
+<button id="usb" type="button" aria-pressed="false" data-t="enableUsb">Enable USB ADB</button>
+</section>
+<section class="control">
+<h3 data-t="wifiTitle">Trusted Wi-Fi</h3><p data-t="wifiInfo">Turn on automation, then connect to the trusted network to see TLS start automatically.</p>
+<label class="toggle"><input id="auto" type="checkbox"> <span data-t="auto">Enable Wi-Fi automation</span></label>
+<label class="field"><span data-t="network">Simulated network</span>
+<select id="network"><option value="offline" data-t="offline">Disconnected</option><option value="trusted" data-t="trusted">Dev Lab · trusted</option><option value="guest" data-t="guest">Guest Wi-Fi · untrusted</option></select></label>
+</section>
+<section class="control">
+<h3 data-t="tcpTitle">Fixed TCP port</h3><p data-t="tcpInfo">Set a port from 1024 to 65535. Try 5556 to simulate a port conflict and rollback.</p>
+<form id="tcp-form"><label class="field"><span data-t="port">Port</span><input id="port" type="number" min="1024" max="65535" step="1" value="5555" required></label><button data-t="apply" type="submit">Apply port</button><button id="stop" data-t="stop" type="button" disabled>Turn off TCP</button></form>
+</section>
+</div>
+<section class="activity" aria-labelledby="activity-title"><h3 id="activity-title" data-t="events">Activity</h3><p id="announcement" class="sr" role="status"></p><ol id="events"></ol></section>
+</div>
+</section>
+<section class="below" id="install">
+<div><p class="eyebrow">RELEASE 0.4.0</p><h2 data-t="real">Install the Android module</h2><p data-t="how">Download the ZIP and install it from your compatible module manager. Restart and unlock if the manager requests it. The optional APK adds a Quick Settings button for wireless TLS ADB.</p><div class="links"><a href="https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.4.0" data-t="release">Downloads &amp; release notes ↗</a><a href="https://github.com/de0921188/Smart-Wired-Wireless-ADB#readme" data-t="source">Source &amp; install guide ↗</a></div></div>
+<div><p class="eyebrow">MERRY SHIPMAS / OPEN BUILD</p><h2 data-t="built">What shipped this week</h2><p data-t="new">A public, no-signup simulator built on top of the existing open-source module project. Visitors can try USB, trusted Wi-Fi and TCP rollback without connecting a device.</p><h3 data-t="lessonTitle">One thing I learned</h3><p data-t="lesson">Showing why a channel changed makes automation easier to trust. A port conflict is a useful way to show what recovery actually looks like.</p></div>
+</section>
+</main>
+<footer><span>QingCode · Apache-2.0</span><div class="count"><a id="counter-provider" href="https://visitor-badge.laobi.icu/" data-t="visits">Demo visits</a><img id="visitor-counter" src="https://visitor-badge.laobi.icu/badge?page_id=de0921188.smart-wired-wireless-adb.demo&amp;left_text=Visits" alt="Third-party demo visit counter" referrerpolicy="no-referrer" width="90" height="20"><span id="counter-error" hidden data-t="counterError">Counter unavailable</span></div></footer>
+</body>
+</html>

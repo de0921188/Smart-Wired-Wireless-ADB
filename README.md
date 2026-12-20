@@ -391,3 +391,10 @@ Shell 會使用 Android /system/bin/sh 與 KernelSU BusyBox 執行，裝置上�
 若開機時未啟用自動化，本次監測原先會維持暫停，即使之後開啟「開機首次解鎖後執行自動化」，也未立即恢復信任 Wi-Fi 規則。現在開啟 Wi-Fi 自動化或開機自動化時，會一併恢復本次監測。關閉開機自動化仍只影響下次開機，手動暫停到重連的工作階段保留。
 
 POCO 現場已確認背景程序存活、runtime_active=0 與 boot_start=1 的組合。套用修正後 runtime_active=1，已確認一次 同 SSID 重連由背景自動開啟 TLS。本版未重跑完整 Wi-Fi 重連矩陣。
+## Public Demo
+
+Try the [browser demo](https://de0921188.github.io/Smart-Wired-Wireless-ADB/) without signing in. It simulates USB ADB, trusted Wi-Fi TLS automation, and a TCP port conflict. It cannot access a phone or an ADB service. English is the default, with Traditional and Simplified Chinese selected from browser preferences or the language menu.
+
+The demo was added for Merry Shipmas Open Build. The Android module and previous releases are existing work. The web simulator, multilingual tour, and public visitor badge are the new work. The badge measures public page visits through a third-party service and does not represent the event's official outside-user count.
+
+[GitHub Pages deployment history](https://github.com/de0921188/Smart-Wired-Wireless-ADB/deployments/github-pages) records the public launch.
