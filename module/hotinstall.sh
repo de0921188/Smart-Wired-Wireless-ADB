@@ -65,6 +65,6 @@ fi
 }
 rm -f "$ram/alive" "$ram/wifi"
 "$busybox" nohup "$busybox" setsid /system/bin/sh "$mod/service.sh" --hot-install \
-    </dev/null >"$ram/hotinstall-service.log" 2>&1 9>&- &
+    </dev/null >"$ram/hotinstall-service.log" 2>/dev/null 9>&- &
 /system/bin/log -t SmartAdbHotInstall "Replacement launcher PID: $!"
 printf '%s\n' '- WebUI is active; background startup and shortcut setup scheduled'

@@ -1,7 +1,9 @@
 # Generated install packages
 *.zip
 *.apk
+*.apk.idsig
 *.apks
+/module/lib/wake
 *.dex
 *.class
 

@@ -5,7 +5,7 @@ let apsNetwork=null,apsDirty=false;
 let excludeDirty=false;
 let gameDraft=null,portEdited=false;
 let pauseSaveQueue=Promise.resolve(),pauseSaveSequence=0;
-const actions=new Set(['profile_aps','wifi_profile','landscape_exclude','packages','set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
+const actions=new Set(['hold','approve_usb','options','preference','export_options','import_options','repair','profile_aps','wifi_profile','landscape_exclude','packages','set_game_list','resume_monitor','diagnostics','snapshot_ui','snapshot','start','stop','enable','trust','remove_ssid','add_ssid','config','tcp','usb','keys','key_all','key','networks','pairing','shortcut']);
 const encode=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const decode=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const quote=s=>"'"+String(s).replaceAll("'","'\\''")+"'";
@@ -131,7 +131,7 @@ async function update(action,...args){
             const p=action==='tcp'?args[0]:state.tls;
             if(Number(p)>0&&(state.ports||'').split(/\s+/).includes(p))copy(state.ip+':'+p);
         }
-        $('error').textContent=state.automation_error||state.tcp_error||'';
+        $('error').textContent=tr(state.automation_error||state.tcp_error||'');
     }catch(e){$('error').textContent=e.message;try{await refresh();}catch{}}
     finally{busy=false;if(control?.matches('button,input,select'))control.disabled=false;}
 }
@@ -198,7 +198,7 @@ $('settingsTcp').onchange=()=>{
     $('fixedPort').onchange();
 };
 function shareableReport(){
-    const lines=['Smart Wired & Wireless ADB 0.3.5','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
+    const lines=['Smart Wired & Wireless ADB 0.4.0-dev','Android '+(state.android||'—'),'TLS '+(state.tls||'—'),'TCP '+(state.tcp||'—'),tr('監聽中')+' '+(state.ports||'—').trim().replace(/\s+/g,', '),tr(reasonText[state.reason]||'尚無觸發紀錄'),'Wi-Fi '+(state.link_state||'unknown'),'Error '+([state.tcp_error,state.radio_failed==='1'?'TLS_CONTROL_ERROR':'',state.usb_failed==='1'?'USB_CONTROL_ERROR':''].filter(Boolean).join(', ')||'—')];
     if($('includeAddress').checked)lines.push(address,tailscaleAddress);
     if($('includeListeners').checked)lines.push(state.listener||'—');
     return lines.filter(Boolean).join('\n');
@@ -210,8 +210,17 @@ async function loadKeys(){
     try{
         const keys=records(await run('keys'));$('keys').replaceChildren();
         for(const [id,name] of Object.entries(keys)){
-            const [fp,trust]=id.split(':');
-            $('keys').append(button((name||tr('無註解'))+' '+fp.toUpperCase().match(/../g).join(':')+(trust==='1'?tr(' ✓ 已信任'):tr(' 設為信任')),async()=>{await update('key',fp);await loadKeys();}));
+            const [fp,trust,sha,seen]=id.split(':');
+            const alias=localStorage.getItem('host.'+sha);
+            $('keys').append(button((alias||name||tr('無註解'))+' '+fp.toUpperCase().match(/../g).join(':')+(trust==='1'?tr(' ✓ 已信任'):tr(' 設為信任')),async()=>{await update('key',fp);await loadKeys();}));
+            if(sha){
+                const meta=document.createElement('small');
+                meta.textContent='SHA-256 · '+sha+' · '+new Date(Number(seen)*1000).toLocaleDateString();
+                $('keys').append(meta,button(tr('自訂名稱'),()=>{
+                    const v=prompt(tr('自訂名稱'),alias||name);
+                    if(v!==null){localStorage.setItem('host.'+sha,v.slice(0,60));loadKeys();}
+                }));
+            }
         }
         if(!Object.keys(keys).length)$('keys').textContent=tr('尚無已授權金鑰');
     }catch(e){$('error').textContent=e.message;}
@@ -349,6 +358,8 @@ function applyTheme(value){
 }
 try{applyTheme(localStorage.getItem('smart-adb.theme')||'jade');}catch{applyTheme('jade');}
 themePicker.onchange=()=>{
+    document.documentElement.style.removeProperty('--accent');
+    localStorage.removeItem('smart.accent');
     applyTheme(themePicker.value);
     try{localStorage.setItem('smart-adb.theme',themePicker.value);}catch{}
 };
@@ -419,5 +430,111 @@ selectDialog.addEventListener('click',event=>{
     }
 });
 const renderState=render;
-render=function(){renderState();syncSelectButtons();};
+render=function(){renderState();renderAdvanced();syncSelectButtons();};
 syncSelectButtons();
+
+const netIds=['netPort','netRepair','netSleep','netPause','netLimit'];
+let netDraft=false,netSession;
+function preference(k,v){return update('preference',k,encode(v));}
+for(const id of netIds)$(id).oninput=$(id).onchange=()=>netDraft=true;
+$('saveOptions').onclick=async()=>{
+    const port=Number($('netPort').value);
+    if(!Number.isInteger(port)||port!==0&&(port<1024||port>65535))return $('error').textContent=tr('連接埠須介於 1024 至 65535');
+    const opts=[port,+$('netRepair').checked,+$('netSleep').checked,$('netPause').value,$('netLimit').value].join(' ');
+    await update('options',opts,encode(netSession));
+    if(state.options===opts)netDraft=false;
+};
+function addAP(ap){
+    if(!ap)return;
+    const list=new Set($('profileAps').value.split('\n').filter(Boolean));
+    list.add(ap);$('profileAps').value=[...list].join('\n');apsDirty=true;
+}
+$('addAp').onclick=()=>addAP(state.bssid);
+$('emergency').onclick=()=>{if(confirm(tr('所有 ADB 將中斷，直到手動解除。')))update('hold','all');};
+$('releaseHold').onclick=()=>update('hold','resume');
+$('doHold').onclick=()=>{if(confirm(tr('暫停 TLS 和 TCP')))update('hold',$('holdMode').value);};
+$('approve').onclick=()=>update('approve_usb');
+$('recheck').onclick=()=>update();
+$('filter').onchange=()=>render();
+$('delay').onchange=()=>preference('resume_delay',$('delay').value);
+for(const [id,key] of [['lockMtp','lock_mtp'],['heal','heal']])$(id).onchange=()=>preference(key,String(+$(id).checked));
+$('getApps').onclick=async()=>{
+    try{
+        const entries=(await run('packages')).trim().split('\n').map(row=>{
+            const [pkg,label]=row.split('\t');return new Option(label||pkg,pkg);
+        });$('pkgNames').replaceChildren(...entries);
+    }catch(e){$('error').textContent=e.message;}
+};
+function appRules(){return (state.app_rules||'').split('\n').filter(Boolean);}
+function saveRule(pkg,row){
+    const rows=appRules().filter(r=>r.split(' ')[0]!==pkg);
+    if(row)rows.push(row);
+    return preference('app_rules',rows.join('\n'));
+}
+$('ruleSave').onclick=()=>{
+    const pkg=$('rulePkg').value.trim();
+    if(!/^[A-Za-z][\w]*(\.[\w]+)+$/.test(pkg))return $('error').textContent=tr('套件名稱');
+    saveRule(pkg,[pkg,...['USB','TLS','TCP'].map(c=>$('rule'+c).value)].join(' '));
+};
+$('exportPrefs').onclick=async()=>{
+    try{
+        const prefs=await run('export_options');
+        $('portable').value=JSON.stringify({version:1,prefs,theme:themePicker.value,black:$('black').checked,accent:localStorage.getItem('smart.accent')});
+        copy($('portable').value);
+    }catch(e){$('error').textContent=e.message;}
+};
+$('importPrefs').onclick=async()=>{
+    try{
+        const d=JSON.parse($('portable').value);
+        if(d.version!==1||typeof d.prefs!=='string'||d.prefs.length>49152)throw Error(tr('操作失敗'));
+        if(!confirm(tr('匯入設定')))return;
+        await run('import_options',encode(d.prefs));
+        applyTheme(d.theme);localStorage.setItem('smart-adb.theme',themePicker.value);
+        localStorage.setItem('smart.black',d.black?'1':'0');
+        if(/^#[a-f0-9]{6}$/i.test(d.accent))localStorage.setItem('smart.accent',d.accent);
+        else localStorage.removeItem('smart.accent');
+        location.reload();
+    }catch(e){$('error').textContent=e.message;}
+};
+$('black').checked=document.documentElement.dataset.black==='1';
+$('black').onchange=()=>localStorage.setItem('smart.black',document.documentElement.dataset.black=String(+$('black').checked));
+$('accent').oninput=()=>{
+    localStorage.setItem('smart.accent',$('accent').value);
+    document.documentElement.style.setProperty('--accent',$('accent').value);
+};
+$('homePage').onchange=()=>localStorage.setItem('smart.home',$('homePage').value);
+try{
+    $('homePage').value=localStorage.getItem('smart.home')||'status';
+    $('accent').value=localStorage.getItem('smart.accent')||'#76dccb';
+    if($('homePage').value!=='status')document.querySelector('[data-page="'+$('homePage').value+'"]')?.click();
+}catch{}
+function renderAdvanced(){
+    const live=p=>Number(p)>0&&(state.ports||'').split(/\s+/).includes(p);
+    const kinds={detached:'未連接',data:'USB 資料連線',power:'僅供電或尚未建立資料連線',OTG:'OTG',unknown:'未知'};
+    const kind=tr(kinds[state.usb_kind]||'未知');
+    $('channels').replaceChildren(...[['USB',state.usb==='1'],['TLS',live(state.tls)],['TCP',live(state.tcp)]].map(([name,on])=>{
+        const el=document.createElement('div'),h=document.createElement('b');
+        h.textContent=name;el.classList.toggle('live',on);el.append(h,tr(on?(name==='USB'?'已開啟':'監聽中'):'已關閉'));return el;
+    }));
+    $('latest').textContent=kind+' · '+tr(reasonText[state.reason]||'尚無觸發紀錄')+(state.latest?'\n'+state.latest:'');
+    $('held').textContent=state.hold?tr('已暫停')+' · '+tr(({all:'關閉全部 ADB',boot:'下次開機',unlock:'下次解鎖',forever:'直到手動恢復',timed:'暫停時間'})[state.hold]):'';
+    $('releaseHold').hidden=!state.hold;
+    $('approve').hidden=state.ask_usb!=='1'||state.usb_kind!=='data';
+    $('usbDetail').textContent=[kind,tr('外部供電')+' · '+(state.power||'—'),'MTP · '+tr((state.mtp||'').split(',').includes('mtp')?'已開啟':'已關閉'),tr('信任金鑰')+' · '+(state.trusted_key==='1'?'✓':'—')].join('\n');
+    $('checks').textContent=['adbd · '+state.daemon,'mDNS · '+(state.mdns||'—'),'Wi-Fi · '+(Number(state.wifi_age)<40?'✓':'⚠')+' '+state.wifi_age+' s','TCP · '+(live(state.tcp)?'✓':'—'),'TLS · '+(live(state.tls)?'✓':'—'),tr('網路連線數')+' · '+(state.sockets||0),tr('重試次數')+' · '+(state.repair?.split(' ')[1]||0),tr('計時器')+' · '+(Number(state.timer_active)?state.timer_engine:'—')].join('\n');
+    if($('filter').value)$('events').textContent=(state.events||'').split('\n').filter(l=>new RegExp($('filter').value).test(l)).join('\n')||tr('尚無事件');
+    $('heal').checked=state.heal!=='0';$('lockMtp').checked=state.lock_mtp==='1';$('delay').value=state.resume_delay||'0';
+    if(netSession!==state.wifi_session){netDraft=false;netSession=state.wifi_session;}
+    if(!netDraft){
+        const opts=(state.options||'0 1 1 inherit 0').split(' ');
+        netIds.forEach((id,i)=>{if(i===1||i===2)$(id).checked=opts[i]==='1';else $(id).value=!i&&opts[i]==='0'?'':opts[i];});
+    }
+    $('saveOptions').disabled=$('wifiProfile').disabled;
+    $('seenAps').replaceChildren(...(state.seen_aps||'').split('\n').filter(Boolean).map(ap=>button('+ '+ap,()=>addAP(ap))));
+    $('ruleRows').replaceChildren(...appRules().map(row=>{
+        const [pkg,...values]=row.split(' '),el=document.createElement('div');
+        el.append(button(pkg+' · '+values.map(x=>({pause:'Ⅱ',keep:'✓',inherit:'–'})[x]).join(' / '),()=>{
+            $('rulePkg').value=pkg;['USB','TLS','TCP'].forEach((c,i)=>$('rule'+c).value=values[i]);syncSelectButtons();
+        }),button('×',()=>saveRule(pkg)));return el;
+    }));
+}

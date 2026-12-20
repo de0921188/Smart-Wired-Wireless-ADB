@@ -74,8 +74,21 @@ tcp_apply() {
     fi
     save tcp_error ''
 }
+tcp_switch() {
+    rollback_port=$(getprop service.adb.tcp.port)
+    case "$rollback_port" in ''|-1) rollback_port=0;; esac
+    if tcp_apply "$1"; then return 0; fi
+    if tcp_apply "$rollback_port"; then
+        save tcp_error TCP_RESTORED
+        log_event 'TCP 切換失敗，已回復原埠'
+    else
+        save tcp_error TCP_ROLLBACK_FAILED
+        log_event 'TCP 還原失敗'
+    fi
+    return 1
+}
 tcp_set() {
-    tcp_apply "$1"
+    tcp_switch "$1" || return 1
     save tcp_port "$1"
     if [ "$1" != 0 ]; then save last_tcp_port "$1"; fi
 }
@@ -88,12 +101,12 @@ sample_wifi() {
         {
             read -r stamp
             read -r elapsed rest < /proc/uptime
-            if [ "$((${elapsed%%.*} - stamp))" -le 2 ]; then cat; return; fi
+            if [ "$((${elapsed%%.*} - stamp))" -le 30 ]; then cat; return; fi
         } < /dev/smart_adb_runtime/wifi
     fi
     cmd wifi status 2>/dev/null || true
 }
-if [ "$1" = tick ]; then wifi_status=$(sample_wifi); else wifi_status=$(cmd wifi status 2>/dev/null || true); fi
+if [ "$1" = tick ] && [ ! -e /dev/smart_adb_runtime/fast ] && [ ! -e /dev/smart_adb_runtime/link_changed ]; then wifi_status=$(sample_wifi); else wifi_status=$(cmd wifi status 2>/dev/null || true); fi
 bssid=$(printf '%s\n' "$wifi_status" | sed -n 's/.* BSSID: \([0-9a-fA-F:]\{17\}\),.*/\1/p' | head -1)
 network=$(printf '%s\n' "$wifi_status" | sed -n 's/^Wifi is connected to "\(.*\)"$/\1/p' | head -1)
 link_state=unknown
@@ -102,7 +115,7 @@ elif printf '%s\n' "$wifi_status" | grep -Eq '^Wifi is (disabled|not connected|d
 fi
 carrier=$(cat /sys/class/net/wlan0/carrier_changes 2>/dev/null || true)
 interface_id=$(cat /sys/class/net/wlan0/ifindex 2>/dev/null || true)
-network_mark=$(ip rule show 2>/dev/null | awk '/fwmark/ && /lookup wlan0/ && !/fwmark 0x0\// {for(i=1;i<NF;i++) if($i=="fwmark"){print $(i+1);exit}}')
+network_mark=$(/system/bin/ip rule show 2>/dev/null | awk '/fwmark/ && /lookup wlan0/ && !/fwmark 0x0\// {for(i=1;i<NF;i++) if($i=="fwmark"){print $(i+1);exit}}')
 session="$link_state:$interface_id:$network_mark:$carrier:$(read_value wifi_generation):$network"
 fi
 profile_key() { printf 'network_%s' "$(printf '%s' "$network" | sha256sum | cut -d' ' -f1)"; }
@@ -125,7 +138,7 @@ recover_wireless_daemon() {
     tcp_enabled=0
     if [ "${live_tcp:-0}" -gt 0 ] && {
         [ "$live_tcp" = "$configured_tcp" ] ||
-        { [ "${profile:-default}" = tcp ] && [ "$live_tcp" = "$(setting last_tcp_port 5555)" ]; }
+        { { [ "${profile:-default}" = tcp ] || [ "${profile:-default}" = both ]; } && [ "$live_tcp" = "${profile_port:-$(setting last_tcp_port 5555)}" ]; }
     }; then tcp_enabled=1; fi
     [ "$tls_ready" = 1 ] || [ "$tcp_enabled" = 1 ] || return 0
 
@@ -134,7 +147,19 @@ recover_wireless_daemon() {
     retry=0
     [ ! -r "$ram/adbd_retry" ] || read -r retry < "$ram/adbd_retry"
     [ "$daemon_uptime" -ge "$retry" ] || return 0
-    printf '%s\n' "$((daemon_uptime + 15))" > "$ram/adbd_retry"
+    # USB init can issue a second stop immediately after a property transition.
+    # Debounce and permit a single quick retry, then impose the normal cooldown.
+    sleep 1
+    [ "$(getprop init.svc.adbd)" = stopped ] || return 0
+    [ "$(settings get global adb_wifi_enabled 2>/dev/null)" = "$tls_enabled" ] || return 0
+    [ "$(getprop service.adb.tcp.port)" = "$live_tcp" ] || return 0
+    if [ "${end:-0}" -gt 0 ] && [ "$(date +%s)" -ge "$end" ]; then return 0; fi
+    previous_try=0
+    if [ -r "$ram/adbd_last" ]; then read -r previous_try < "$ram/adbd_last"; fi
+    cooldown=2
+    if [ "$((daemon_uptime-previous_try))" -lt 15 ]; then cooldown=15; fi
+    echo "$daemon_uptime" > "$ram/adbd_last"
+    echo "$((daemon_uptime+cooldown))" > "$ram/adbd_retry"
     if setprop ctl.start adbd; then
         log_event '無線 ADB 服務已停止，已要求系統恢復監聽'
     else
@@ -159,6 +184,7 @@ fi
 setting() { value=$(read_value "$1"); printf '%s' "${value:-$2}"; }
  . "${0%/*}/usb-rules.sh"
  . "${0%/*}/pause-rules.sh"
+ . "${0%/*}/policy.sh"
 case "$1" in
     release_wake)
         timer_release
@@ -212,6 +238,7 @@ case "$1" in
         rm -f "$state/network_$removed_key" "$state/network_${removed_key}_aps"
         grep -Fxv -- "$target" "$state/ssids" > "$state/ssids.new" || true
         mv "$state/ssids.new" "$state/ssids"
+        rm -f "$state/network_${removed_key}_options" "$state/network_${removed_key}_seen"
         save previous pending
         exit ;;
     set_game_list|landscape_exclude)
@@ -222,7 +249,7 @@ case "$1" in
         exit ;;
     config)
         case "${2:-}" in
-            usb_mode) case "${3:-}" in off|trusted|any) save usb_mode "$3"; save usb_link pending; exit;; *) exit 2;; esac;;
+            usb_mode) case "${3:-}" in off|trusted|unlocked|confirm|any) save usb_mode "$3"; save usb_link pending; exit;; *) exit 2;; esac;;
             usb_pause_mode|wireless_pause_mode) case "${3:-}" in off|game|landscape) save "$2" "$3"; exit;; *) exit 2;; esac;;
         esac
         if [ "${2:-}" = locale ]; then
@@ -273,8 +300,8 @@ case "$1" in
             pause_link
             save reason switched
         fi
+        tcp_set "$2" || exit 1
         pause_cancel tcp
-        tcp_set "$2"
         rm -f "$ram/profile_tcp"
         save tcp_manual_session "$session"
         exit ;;
@@ -282,13 +309,16 @@ case "$1" in
         case "${2:-}" in 0|1) usb_set "$2"; touch "$ram/manual"; rm -f "$ram/owned_pause" ;; *) exit 2 ;; esac
         exit ;;
     keys)
+        sync_host_keys
         if [ -f /data/misc/adb/adb_keys ]; then
             while IFS=' ' read -r key comment; do
                 [ -n "$key" ] || continue
                 fp=$(printf '%s' "$key" | /data/adb/ksu/bin/busybox base64 -d | md5sum | cut -d' ' -f1)
                 flag=0
                 if grep -Fxq "$fp" "$state/keys" 2>/dev/null; then flag=1; fi
-                emit "$fp:$flag" "$comment"
+                sha=$(printf '%s' "$key" | /data/adb/ksu/bin/busybox base64 -d | sha256sum | cut -d' ' -f1)
+                [ -s "$state/seen_$sha" ] || save "seen_$sha" "$now"
+                emit "$fp:$flag:$sha:$(read_value "seen_$sha")" "$comment"
             done < /data/misc/adb/adb_keys
         fi
         exit ;;
@@ -302,6 +332,7 @@ case "$1" in
             done < /data/misc/adb/adb_keys
         fi
         mv "$state/keys.new" "$state/keys"
+        sync_host_keys
         save usb_link pending
         exit ;;
     key)
@@ -314,6 +345,7 @@ case "$1" in
             { cat "$state/keys"; printf '%s\n' "$2"; } > "$state/keys.new"
         fi
         mv "$state/keys.new" "$state/keys"
+        sync_host_keys
         save usb_link pending
         exit ;;
     profile_aps)
@@ -331,7 +363,7 @@ case "$1" in
         [ "$session" = "$(printf '%s' "$3" | /data/adb/ksu/bin/busybox base64 -d)" ] || exit 2
         key=$(profile_key)
         save tcp_manual_session ""
-        case "$2" in default) rm -f "$state/$key";; tls|tcp|off) save "$key" "$2";; *) exit 2;; esac
+        case "$2" in default) rm -f "$state/$key";; tls|tcp|both|off) save "$key" "$2";; *) exit 2;; esac
         save previous pending
         exit ;;
     networks)
@@ -363,6 +395,7 @@ case "$1" in
         emit landscape_exclude "$(read_value landscape_exclude)"
         emit game_list "$(get_game_list)"
         emit mtp_error "$(read_value mtp_error)"
+        policy_snapshot
         emit runtime "$(setting runtime_active 1)"
         emit reason "$(setting reason unknown)"
         emit link_state "$link_state"
@@ -394,13 +427,13 @@ case "$1" in
         if [ -n "$usb_issue" ]; then emit usb_failed 1; fi
         for item in automatic boot_start auto_copy; do emit "$item" "$(setting "$item" 1)"; done
         for item in usb_auto_on usb_auto_off; do emit "$item" "$(setting "$item" 0)"; done
-        emit ip "$(ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1)"
-        emit tailscale_ip "$(ip -4 -o addr show tailscale0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
+        emit ip "$(/system/bin/ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1)"
+        emit tailscale_ip "$(/system/bin/ip -4 -o addr show tailscale0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
         alive=0
         if [ -r "$ram/alive" ]; then
             read -r pid stamp < "$ram/alive"
             uptime=$(cut -d. -f1 /proc/uptime)
-            if kill -0 "$pid" 2>/dev/null && [ "$((uptime-stamp))" -lt 20 ] &&
+            if kill -0 "$pid" 2>/dev/null && [ "$((uptime-stamp))" -lt 30 ] &&
                 tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq '/smart_wired_wireless_adb/service.sh'; then alive=1; fi
         fi
         emit heartbeat "$((alive * now))"
@@ -411,6 +444,7 @@ case "$1" in
 
         exit ;;
     tick)
+        policy_tick "$@" || exit 0
         pause_active=0
         if [ "${2:-all}" != usb ] && { [ "$(setting runtime_active 1)" = 1 ] || [ -e "$ram/context_active" ]; }; then pause_wireless; fi
         if [ "$end" -gt 0 ] && [ "${2:-all}" != usb ]; then
@@ -423,7 +457,11 @@ case "$1" in
                     save deadline 0
                     log_event '限時結束，已關閉 TLS 無線偵錯'
                 else
-                    timer_hold "$((end - now))"
+                    maintain_timer
+                    if [ "$pause_active" = 0 ] && [ "$(setting heal 1)" = 1 ]; then
+                        recover_wireless_daemon
+                        check_listeners 0
+                    fi
                 fi
         elif [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != usb ] && [ "$pause_active" = 0 ]; then
             if [ "$automatic" = 1 ] && [ "$link_state" != unknown ] &&
@@ -432,15 +470,34 @@ case "$1" in
                 if trusted_now; then desired=1; fi
                 profile=$(network_profile)
                 case "$profile" in tcp|off) desired=0;; esac
-                if [ "$profile" = tcp ] && [ "$session" != "$(read_value tcp_manual_session)" ]; then
-                    profile_port=$(setting last_tcp_port 5555)
+                if [ "$net_asleep" = 1 ]; then desired=0; profile=off; fi
+                if [ "$net_limit" -gt 0 ] && trusted_now; then
+                    if [ "$(read_value limit_session)" != "$session" ] || [ "$(read_value limit_boot)" != "$(cat /proc/sys/kernel/random/boot_id)" ]; then
+                        save limit_boot "$(cat /proc/sys/kernel/random/boot_id)"
+                        save limit_session "$session"
+                        save limit_end "$((elapsed+net_limit*60))"
+                    fi
+                    if [ "$elapsed" -ge "$(setting limit_end 0)" ]; then desired=0; profile=off; fi
+                fi
+                if [ -e "$ram/tls_enter" ]; then desired=$(settings get global adb_wifi_enabled); fi
+                if [ -e "$ram/tcp_enter" ]; then profile=paused; fi
+                if { [ "$profile" = tcp ] || [ "$profile" = both ]; } && [ "$session" != "$(read_value tcp_manual_session)" ]; then
+                    profile_port=$net_port
+                    [ "$profile_port" != 0 ] || profile_port=$(setting last_tcp_port 5555)
+                    if [ -r "$ram/profile_tcp" ]; then
+                        read -r prior managed < "$ram/profile_tcp"
+                        if [ "$managed" != "$profile_port" ]; then
+                            tcp_switch "$profile_port" || exit 1
+                            printf '%s %s\n' "$prior" "$profile_port" > "$ram/profile_tcp"
+                        fi
+                    fi
                     if [ ! -e "$ram/profile_tcp" ] && [ "$(getprop service.adb.tcp.port)" != "$profile_port" ]; then
                         prior=$(getprop service.adb.tcp.port)
                         case "$prior" in ''|-1) prior=0;; esac
                         printf '%s %s\n' "$prior" "$profile_port" > "$ram/profile_tcp"
                         if ! tcp_apply "$profile_port"; then tcp_apply "$prior"; rm -f "$ram/profile_tcp"; exit 1; fi
                     fi
-                elif [ -r "$ram/profile_tcp" ]; then
+                elif [ "$profile" != paused ] && [ -r "$ram/profile_tcp" ]; then
                     read -r prior managed < "$ram/profile_tcp"
                     if [ "$(getprop service.adb.tcp.port)" = "$managed" ]; then tcp_apply "$prior"; fi
                     rm -f "$ram/profile_tcp"
@@ -451,7 +508,7 @@ case "$1" in
                 if [ "$session" != "$(read_value link_session)" ] ||
                     [ "$network" != "$(read_value previous)" ] ||
                     [ "$actual" != "$desired" ]; then
-                    radio "$desired"
+                    if [ ! -e "$ram/tls_enter" ]; then radio "$desired"; fi
                     case "$profile:$desired:$actual" in
                         tcp:*) save reason network_tcp; event='信任 Wi-Fi 規則使用固定 TCP' ;;
                         off:*) save reason network_off; event='信任 Wi-Fi 規則停用 TLS' ;;
@@ -466,7 +523,11 @@ case "$1" in
                     log_event "$event"
                 fi
             fi
-            recover_wireless_daemon
+            if [ "$net_repair" = 1 ] && [ "$(setting heal 1)" = 1 ]; then
+                if [ -e "$ram/tls_closed" ] && [ -n "$(getprop service.adb.tcp.port)" ] && [ "$(getprop init.svc.adbd)" != running ]; then sleep 1; fi
+                recover_wireless_daemon
+                check_listeners "$(setting tcp_port 0)"
+            fi
         fi
         if [ "$(setting runtime_active 1)" = 1 ] && [ "${2:-all}" != wifi ]; then usb_rules; fi
         exit ;;

@@ -31,12 +31,27 @@ while [ ! -e "$mod/disable" ] && [ ! -e "$mod/remove" ]; do
     read_node /sys/class/power_supply/usb/present
     usb=$value
     # Preserve a bounded Wi-Fi reconciliation even when sysfs never changes.
-    sh "$mod/control.sh" tick wifi
+    stamp=0
+    if [ -r "$ram/wifi" ]; then read -r stamp < "$ram/wifi"; fi
+    if [ "$((${uptime%%.*}-stamp))" -gt 40 ]; then
+        sh "$mod/wifi-events.sh" >/dev/null 2>&1 &
+    fi
     if [ "$usb" != 0 ] || [ "$usb" != "$last_usb" ]; then
-        sh "$mod/control.sh" tick usb
+        sh "$mod/control.sh" tick all
+    else
+        sh "$mod/control.sh" tick wifi
     fi
     last_usb=$usb
-    sleep 5
+    wait=5
+    if [ -e "$ram/idle" ] && [ "$usb" = 0 ] && [ ! -e "$ram/context_active" ]; then wait=15; fi
+    if [ -e "$ram/fast" ]; then rm -f "$ram/fast"; wait=2; fi
+    if [ -x "$mod/lib/wake" ] && "$mod/lib/wake" change "$wait" 2>/dev/null; then continue; fi
+    while [ "$wait" -gt 0 ]; do
+        sleep 1
+        read_node /sys/class/power_supply/usb/present
+        [ "$value" = "$last_usb" ] && [ ! -e "$ram/fast" ] || break
+        wait=$((wait-1))
+    done
 done
 rm -f "$ram/alive"
 sh "$mod/control.sh" release_wake

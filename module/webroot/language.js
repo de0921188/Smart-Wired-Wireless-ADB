@@ -197,6 +197,229 @@ Object.assign(translations,{
  'SHORTCUT_CREATE_FAILED':['Shortcut creation failed. Details are saved in shortcut_diagnostics.log.','快捷方式创建失败，详情保存在 shortcut_diagnostics.log。'],
  'SHORTCUT_INVALID_MANAGER':['Invalid manager package name.','管理器包名无效。']
 });
+Object.assign(translations,{
+  "關閉全部 ADB": [
+    "Turn off all ADB",
+    "关闭全部 ADB"
+  ],
+  "解除暫停": [
+    "Resume",
+    "解除暂停"
+  ],
+  "暫停無線自動化": [
+    "Suspend wireless automation",
+    "暂停无线自动化"
+  ],
+  "暫停時間": [
+    "Pause duration",
+    "暂停时间"
+  ],
+  "下次解鎖": [
+    "Until next unlock",
+    "下次解锁"
+  ],
+  "下次開機": [
+    "Until reboot",
+    "下次开机"
+  ],
+  "直到手動恢復": [
+    "Until manually resumed",
+    "直到手动恢复"
+  ],
+  "暫停 TLS 和 TCP": [
+    "Pause TLS and TCP",
+    "暂停 TLS 和 TCP"
+  ],
+  "加入目前基地台": [
+    "Add current access point",
+    "加入当前接入点"
+  ],
+  "此 Wi-Fi 專屬規則": [
+    "Network rules",
+    "此 Wi-Fi 专属规则"
+  ],
+  "僅管理此網路自動開啟的通道，全域固定 TCP 仍依原設定。": [
+    "Applies to network-managed channels. Global TCP follows its own setting.",
+    "仅管理此网络自动开启的通道，全局固定 TCP 仍按原设置。"
+  ],
+  "自動修復監聽": [
+    "Repair missing listeners",
+    "自动修复监听"
+  ],
+  "熄屏維持": [
+    "Keep on with display off",
+    "熄屏维持"
+  ],
+  "每次連線上限": [
+    "Per-session limit",
+    "每次连接上限"
+  ],
+  "不限時": [
+    "Unlimited",
+    "不限时"
+  ],
+  "儲存網路規則": [
+    "Save network rules",
+    "保存网络规则"
+  ],
+  "允許本次 USB 偵錯": [
+    "Allow USB debugging this time",
+    "允许本次 USB 调试"
+  ],
+  "鎖屏關閉自動開啟的 MTP": [
+    "Stop automatic MTP on lock",
+    "锁屏关闭自动开启的 MTP"
+  ],
+  "信任且已解鎖": [
+    "Trusted and unlocked",
+    "信任且已解锁"
+  ],
+  "每次在此確認": [
+    "Confirm here each time",
+    "每次在此确认"
+  ],
+  "AMOLED 純黑": [
+    "AMOLED black",
+    "AMOLED 纯黑"
+  ],
+  "自訂強調色": [
+    "Custom accent",
+    "自定义强调色"
+  ],
+  "捷徑預設分頁": [
+    "Start page",
+    "快捷方式默认分页"
+  ],
+  "App 獨立規則": [
+    "Per-app rules",
+    "App 独立规则"
+  ],
+  "恢復延遲": [
+    "Resume delay",
+    "恢复延迟"
+  ],
+  "套件名稱": [
+    "Package name",
+    "软件包名称"
+  ],
+  "讀取已安裝 App": [
+    "Read installed apps",
+    "读取已安装 App"
+  ],
+  "暫停": [
+    "Pause",
+    "暂停"
+  ],
+  "保持原狀": [
+    "Keep",
+    "保持原状"
+  ],
+  "新增或更新": [
+    "Add or update",
+    "新增或更新"
+  ],
+  "設定移轉": [
+    "Transfer preferences",
+    "设置迁移"
+  ],
+  "不包含信任資料、金鑰、位址及紀錄。": [
+    "Excludes trust, keys, addresses and logs.",
+    "不包含信任数据、密钥、地址及记录。"
+  ],
+  "匯入設定": [
+    "Import preferences",
+    "导入设置"
+  ],
+  "匯出設定": [
+    "Export preferences",
+    "导出设置"
+  ],
+  "重新檢查": [
+    "Check again",
+    "重新检查"
+  ],
+  "修復異常": [
+    "Repair",
+    "修复异常"
+  ],
+  "事件篩選": [
+    "Filter events",
+    "事件筛选"
+  ],
+  "全部": [
+    "All",
+    "全部"
+  ],
+  "異常": [
+    "Errors",
+    "异常"
+  ],
+  "自訂名稱": [
+    "Computer name",
+    "自定义名称"
+  ],
+  "所有 ADB 將中斷，直到手動解除。": [
+    "Disconnect all ADB until manually resumed?",
+    "所有 ADB 将中断，直到手动解除。"
+  ],
+  "未連接": [
+    "Disconnected",
+    "未连接"
+  ],
+  "USB 資料連線": [
+    "USB data",
+    "USB 数据连接"
+  ],
+  "僅供電或尚未建立資料連線": [
+    "Power only or waiting for USB data",
+    "仅供电或尚未建立数据连接"
+  ],
+  "未知": [
+    "Unknown",
+    "未知"
+  ],
+  "已暫停": [
+    "Paused",
+    "已暂停"
+  ],
+  "信任金鑰": [
+    "Trusted key",
+    "信任密钥"
+  ],
+  "網路連線數": [
+    "Network sockets",
+    "网络连接数"
+  ],
+  "重試次數": [
+    "Retries",
+    "重试次数"
+  ],
+  "計時器": [
+    "Timer",
+    "计时器"
+  ],
+  "TCP_RESTORED": [
+    "Change failed. Previous port restored.",
+    "切换失败，已恢复原端口"
+  ],
+  "TCP_ROLLBACK_FAILED": [
+    "Could not restore TCP port",
+    "无法恢复原端口"
+  ],
+  "請先解除暫停": [
+    "Resume automation first",
+    "请先解除暂停"
+  ],
+  "智慧監測會依連線與螢幕狀態調整頻率。": [
+    "Monitoring adapts to connectivity and screen state.",
+    "智能监测会根据连接和屏幕状态调整频率。"
+  ],
+  "優先採用系統喚醒鬧鐘，不支援時改用限時喚醒鎖。": [
+    "Uses a wake alarm where supported, otherwise a timed wake lock.",
+    "优先采用系统唤醒闹钟，不支持时改用限时唤醒锁。"
+  ]
+});
+translations['外部供電']=['External power','外部供电'];
 const staticText=[];
 const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
 while(walker.nextNode()){

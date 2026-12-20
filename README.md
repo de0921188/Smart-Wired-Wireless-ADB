@@ -1,5 +1,16 @@
 # Smart Wired & Wireless ADB
 
+### 0.4.0-dev 開發版
+
+這是本機測試中的版本，公開穩定版仍為 0.3.5。管理器支援熱安裝時可直接套用。安裝前會在 /data/adb/smart-adb-before-update.tgz 留一份僅供本機復原的舊設定。該檔可能包含網路名稱，請勿公開。
+
+- **狀態** 顯示三個通道、USB 類型與最近事件。關閉全部 ADB 會中斷目前連線、取消限時並持續阻擋模組自動開啟，須在手機 WebUI 解除。解除後重新評估原有自動化，不會無條件重開 USB。無線暫停可選 15／60 分鐘、下次解鎖、重開機或手動恢復。
+- **有線** 新增解鎖且信任、每次在有線頁確認、鎖屏關閉模組啟用的 MTP。重新確認 USB 資料枚舉後才執行自動恢復。金鑰清單顯示 SHA-256、首次在此清單觀察到的日期和本機別名。讀取金鑰或新連線時同步已撤銷項目。Android 仍負責實際對端授權。
+- **無線** 信任網路支援 TLS 加 TCP、網路專屬埠、熄屏維持、連線上限、修復開關及遊戲規則。曾見過的 BSSID 僅供選擇，需儲存才會限制漫遊。網路上限由週期檢查執行，深度休眠可能延後，與獨立 TLS 限時計時不同。全域固定 TCP 不受專屬網路上限約束。切換失敗會嘗試回復並驗證舊埠。
+- **設定** 可修改強調色、純黑背景、起始頁、0／3／5／10 秒恢復延遲。App 規則依前景套件分別設定 USB、TLS、TCP，選擇保持原狀代表不因該 App 暫停，網路及手動限制仍有效。設定移轉使用文字框和剪貼簿，只轉移一般偏好、外觀和 App 規則，不包含主機金鑰、信任網路和事件。App 清單可能透露個人偏好，請自行保管。
+- **連線診斷** 可篩選事件、檢查服務、網路取樣時間與監聽狀態。網路連線數為 adbd 的 ESTABLISHED socket 數，並非已授權主機數。mDNS 顯示本機服務狀態，不能保證電腦收到廣播。聆聽異常時先等待系統處理，再依序重試，必要時可能重啟共用 adbd，既有連線會短暫中斷。
+- **選配磁磚** 執行 scripts/build-tile.ps1 產生使用本機 Android debug 金鑰簽署的 Smart-ADB-Tile-dev.apk。安裝後在系統控制中心編輯磁磚加入 Smart ADB · TLS。需解鎖並由使用者單獨授予該 App Root。僅切換 TLS，開啟時需符合信任網路及模組規則。可獨立移除。
+
 ### 0.3.5 新增與修正
 
 - 充電器連線不會觸發 USB 偵錯或 MTP 自動化，只有確認 USB 資料枚舉後才套用插線規則。
@@ -35,7 +46,7 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.3.5 |
+| 目前版本 | 0.4.0-dev |
 | 版本碼 | 19 |
 | 授權 | Apache-2.0 |
 
@@ -65,8 +76,9 @@ Windows PowerShell 可在專案根目錄執行。
 ~~~powershell
 $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
+./scripts/build-alarm.ps1  # 需要 Android NDK，產生 arm64-v8a 監測與喚醒元件
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.3.5.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.4.0-dev.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -78,8 +90,9 @@ mkdir -p work/shortcut/classes work/shortcut/dex module/lib
 javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d work/shortcut/classes shortcut/ShortcutInstaller.java
 "$ANDROID_HOME/build-tools/36.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" --min-api 30 --output work/shortcut/dex work/shortcut/classes/org/qingcode/smartadb/ShortcutInstaller.class
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
+"$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang -Os -s shortcut/wake.c -o module/lib/wake
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.3.5.zip module.prop control.sh extra.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.4.0-dev.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
@@ -123,7 +136,7 @@ adb connect PHONE_IP:5555
 
 限時計時提供 15 與 60 分鐘。固定 TCP 啟用時，按開始計時會詢問是否切換；反向切換也會要求確認。可以選擇暫停目前連線的信任自動化，或停用自動開啟。到期或手動關閉後，目前同一連線會保持暫停，之後切換網路時重新判斷規則。限時計時管理 TLS 開關，固定 TCP 的開關由無線頁管理。
 
-計時使用裝置 uptime 與 boot ID，期限保存於設定目錄。重開機會讓原有工作階段進入關閉處理，於首次解鎖後由背景程序執行。計時期間會持有具核心逾時上限的喚醒鎖，使螢幕關閉後仍可繼續執行，並增加耗電。到期會釋放喚醒鎖，實際動作可能有約一個背景檢查週期的延遲。
+計時使用裝置 uptime 與 boot ID，期限保存於設定目錄。重開機會讓原有工作階段進入關閉處理，於首次解鎖後由背景程序執行。5／15／30／60／120 分鐘限時優先使用 CLOCK_BOOTTIME_ALARM 喚醒，核心或 ROM 不支援時改用具逾時上限的喚醒鎖，後者會增加耗電。到期會釋放喚醒鎖，實際動作可能有約一個背景檢查週期的延遲。
 
 **USB 插入、MTP 與有線／無線暫停規則**
 
@@ -176,7 +189,7 @@ USB_Auto（USB-智能控制）的常駐程序已在實機對照確認會重新�
 
 主服務用 flock 防重入，鎖由等待的父程序持有，主服務與子程序關閉繼承的鎖描述符，避免主服務終止後阻擋重新啟動。健康狀態寫入 /dev/smart_adb_runtime/alive，以程序身分、存活狀態及最近 RAM 時戳判斷。舊永久 heartbeat 檔案可保留作歷史資料，0.3.0 不再每輪更新它。設定、錯誤與事件仍會保存於永久目錄。
 
-USB 專用 tick 省略 Wi-Fi 名稱查詢。USB present 節點可讀且維持未接線時，略過例行 USB Binder 查詢，缺少節點則補查。為保留小米重連可靠性，wifi-events.sh 約每秒觀察 Wi-Fi 狀態，主服務仍定期校正 TLS。主迴圈每輪處理完成後等待五秒，實際反應時間也受系統查詢耗時影響。
+USB 專用 tick 省略 Wi-Fi 名稱查詢。USB present 節點可讀且維持未接線時，略過例行 USB Binder 查詢，缺少節點則補查。wifi-events.sh 監聽網路變化，並於狀態未知、正常或熄屏時約每 1、5 或 25 秒重新取樣。主服務依狀態等待 2、5 或 15 秒，adbd 狀態或 USB 供電變化可提早觸發。介面不支援時回退至輪詢。
 
 以上調整減少固定寫入與重複查詢，長時間耗電與電池改善幅度尚未量測。短於觀察間隔的 Wi-Fi 斷線仍可能漏判。
 

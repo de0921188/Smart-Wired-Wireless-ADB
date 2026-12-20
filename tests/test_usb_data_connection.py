@@ -41,10 +41,14 @@ svc() {
     if [ "$2" = setFunctions ]; then printf 'mtp\n' > mtp_requested; fi
 }
 getprop() { printf 'mtp\n'; }
+channel_context() { return 1; }
+usb_mode() { echo trusted; }
 usb_rules
 [ ! -e mtp_requested ] || printf 'MTP\n'
 """
         cases = (
+            ("quick swap", ("false", "true", "false", "true"), []),
+            ("revoked during pause", ("true", "true", "false", "false"), []),
             ("charger", ("false", "true", "false", "true"), []),
             ("confirmed data and trusted key", ("true", "true", "false", "true"), ["ADB=1", "MTP"]),
             ("confirmed data without trusted authorized key", ("true", "true", "false", "false"), ["MTP"]),
@@ -60,11 +64,16 @@ usb_rules
                     work.mkdir(exist_ok=True)
                     temporary = tempfile.TemporaryDirectory(prefix="smart-adb-usb-", dir=work)
                 with temporary as folder:
+                    if label in ("quick swap", "revoked during pause"):
+                        for flag in ("owned_pause","usb_data_seen","mtp_done"):
+                            (Path(folder) / flag).touch()
+                        (Path(folder) / "usb_link").write_text("true\n")
                     if label == "stale gadget state after unplug":
                         (Path(folder) / "usb_link").write_text("true\n")
                         (Path(folder) / "usb_state").write_text("1\n")
                     result = subprocess.run(
-                        [bash, "-c", fixture + rules + "\n" + mocks, "usb-test", *args],
-                        cwd=folder, check=True, text=True, capture_output=True,
+                        [bash, "-s", "--", *args], input=fixture + rules + "\n" + mocks, encoding="utf-8",
+                        cwd=folder, check=False, text=True, capture_output=True,
                     )
+                    self.assertEqual(result.returncode,0,result.stderr)
                     self.assertEqual(result.stdout.splitlines(), expected)

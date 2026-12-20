@@ -11,10 +11,19 @@ fi
 state=/data/adb/smart_wired_wireless_adb
 mkdir -p "$state"
 if [ "${1:-}" != "--locked" ]; then
-    exec /data/adb/ksu/bin/busybox flock -x "$state/lock" /system/bin/sh "$0" --locked "$@"
+    # Use BusyBox applets in-process where supported. Keep the same state lock.
+    export ASH_STANDALONE=1
+    bb=/data/adb/ksu/bin/busybox
+    exec "$bb" flock -x "$state/lock" "$bb" ash "$0" --locked "$@"
 fi
 shift
-read_value() { if [ -f "$state/$1" ]; then cat "$state/$1"; fi; }
+read_value() {
+    [ -f "$state/$1" ] || return 0
+    case "$1" in
+        *_aps|*_seen|ssids|events|game_list|landscape_exclude|app_rules|*error) cat "$state/$1";;
+        *) stored=; IFS= read -r stored < "$state/$1" || :; printf '%s' "$stored";;
+    esac
+}
 save() {
     printf '%s\n' "$2" > "$state/$1.new"
     mv "$state/$1.new" "$state/$1"
@@ -57,7 +66,7 @@ fi
 case "$1" in
     start)
         minutes=${2:-15}
-        case "$minutes" in 15|60) ;; *) exit 2 ;; esac
+        case "$minutes" in 5|15|30|60|120) ;; *) exit 2 ;; esac
         tcp=$(getprop service.adb.tcp.port)
         live_tcp=$tcp
         before_tls=$(settings get global adb_wifi_enabled)
@@ -92,6 +101,7 @@ case "$1" in
         save timer_uptime "$((uptime + minutes * 60))"
         if [ "${tcp:-0}" -gt 0 ]; then save last_tcp_port "$tcp"; save tcp_port 0; fi
         if [ "${3:-temporary}" = permanent ]; then save automatic 0; fi
+        arm_timer
         save reason timed
         log_event "已啟動限時 $minutes 分鐘" ;;
     stop)

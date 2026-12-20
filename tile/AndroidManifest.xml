@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+ package="org.qingcode.smartadb.tile" android:versionCode="1" android:versionName="0.4.0-dev">
+ <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36"/>
+ <application android:label="Smart ADB · TLS" android:allowBackup="false" android:icon="@android:drawable/ic_menu_manage">
+  <service android:name=".WirelessTile" android:label="Smart ADB · TLS"
+   android:icon="@android:drawable/ic_menu_manage" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+  </service>
+ </application>
+</manifest>

@@ -127,6 +127,18 @@ window.ksu={exec(command,options,callback){
  check('popup saves independent mode',fixture.wireless_pause_mode==='off');
  trigger.click();cancelSelect.click();
  check('cancel closes themed popup',!selectDialog.open);
+ fixture.hold='all';fixture.usb_kind='power';fixture.options='5656 1 0 off 30';fixture.wifi_session='test';fixture.app_rules='com.example.game keep pause keep';
+ await refresh();
+ check('hold offers resume',!$('releaseHold').hidden);
+ check('USB confirmation blocked on power', $('approve').hidden);
+ check('network specific controls', $('netPort').value==='5656'&&!$('netSleep').checked&&$('netLimit').value==='30');
+ check('per-app channel rule', $('ruleRows').children.length===1);
+ check('live channel status', $('channels').children.length===3);
+ $('black').click();check('AMOLED theme',document.documentElement.dataset.black==='1');
+ $('netPort').value='6666';$('netPort').oninput();await refresh();
+ check('network draft retained',$('netPort').value==='6666');
+ fixture.wifi_session='changed';await refresh();
+ check('draft cannot move to different network',$('netPort').value==='5656');
  document.body.dataset.result=JSON.stringify({ok:true,checks:passed});
  }catch(e){document.body.dataset.result=JSON.stringify({ok:false,error:e.message,checks:passed});}
 })();
