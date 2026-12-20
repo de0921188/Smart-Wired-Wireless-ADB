@@ -1,15 +1,15 @@
 # Smart Wired & Wireless ADB
 
-### 0.4.0-dev 開發版
+### 0.4.0 正式版
 
-這是本機測試中的版本，公開穩定版仍為 0.3.5。管理器支援熱安裝時可直接套用。安裝前會在 /data/adb/smart-adb-before-update.tgz 留一份僅供本機復原的舊設定。該檔可能包含網路名稱，請勿公開。
+管理器支援熱安裝時可直接套用。安裝前會在 /data/adb/smart-adb-before-update.tgz 留一份僅供本機復原的舊設定。該檔可能包含網路名稱，請勿公開。
 
 - **狀態** 顯示三個通道、USB 類型與最近事件。關閉全部 ADB 會中斷目前連線、取消限時並持續阻擋模組自動開啟，須在手機 WebUI 解除。解除後重新評估原有自動化，不會無條件重開 USB。無線暫停可選 15／60 分鐘、下次解鎖、重開機或手動恢復。
 - **有線** 新增解鎖且信任、每次在有線頁確認、鎖屏關閉模組啟用的 MTP。重新確認 USB 資料枚舉後才執行自動恢復。金鑰清單顯示 SHA-256、首次在此清單觀察到的日期和本機別名。讀取金鑰或新連線時同步已撤銷項目。Android 仍負責實際對端授權。
 - **無線** 信任網路支援 TLS 加 TCP、網路專屬埠、熄屏維持、連線上限、修復開關及遊戲規則。曾見過的 BSSID 僅供選擇，需儲存才會限制漫遊。網路上限由週期檢查執行，深度休眠可能延後，與獨立 TLS 限時計時不同。全域固定 TCP 不受專屬網路上限約束。切換失敗會嘗試回復並驗證舊埠。
 - **設定** 可修改強調色、純黑背景、起始頁、0／3／5／10 秒恢復延遲。App 規則依前景套件分別設定 USB、TLS、TCP，選擇保持原狀代表不因該 App 暫停，網路及手動限制仍有效。設定移轉使用文字框和剪貼簿，只轉移一般偏好、外觀和 App 規則，不包含主機金鑰、信任網路和事件。App 清單可能透露個人偏好，請自行保管。
 - **連線診斷** 可篩選事件、檢查服務、網路取樣時間與監聽狀態。網路連線數為 adbd 的 ESTABLISHED socket 數，並非已授權主機數。mDNS 顯示本機服務狀態，不能保證電腦收到廣播。聆聽異常時先等待系統處理，再依序重試，必要時可能重啟共用 adbd，既有連線會短暫中斷。
-- **選配磁磚** 執行 scripts/build-tile.ps1 產生使用本機 Android debug 金鑰簽署的 Smart-ADB-Tile-dev.apk。安裝後在系統控制中心編輯磁磚加入 Smart ADB · TLS。需解鎖並由使用者單獨授予該 App Root。僅切換 TLS，開啟時需符合信任網路及模組規則。可獨立移除。
+- **選配磁磚** 正式附件使用專用發布金鑰簽署。先前安裝測試 APK 的使用者需先移除測試 APK，再安裝正式 APK。安裝後在系統控制中心編輯磁磚加入 Smart ADB · TLS。需解鎖並由使用者單獨授予該 App Root。僅切換 TLS，開啟時需符合信任網路及模組規則。可獨立移除。
 
 ### 0.3.5 新增與修正
 
@@ -46,17 +46,17 @@
 | 模組名稱 | Smart Wired & Wireless ADB |
 | 模組 ID | smart_wired_wireless_adb |
 | 作者 | QingCode |
-| 目前版本 | 0.4.0-dev |
-| 版本碼 | 19 |
+| 目前版本 | 0.4.0 |
+| 版本碼 | 21 |
 | 授權 | Apache-2.0 |
 
-0.3.5 安裝檔請從 [v0.3.5 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.3.5) 下載 [Smart-Wired-Wireless-ADB-0.3.5.zip](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/download/v0.3.5/Smart-Wired-Wireless-ADB-0.3.5.zip)，並以同頁 SHA256SUMS.txt 核對。[本版修正與完整實測結果](docs/releases/0.3.5.md)。GitHub 自動產生的 Source code 壓縮檔需依下方步驟建置捷徑 DEX。
+請從 [v0.4.0 Release](https://github.com/de0921188/Smart-Wired-Wireless-ADB/releases/tag/v0.4.0) 下載模組 ZIP 與選配磁磚 APK，並以同頁 SHA256SUMS.txt 核對。[本版修正與實測結果](docs/releases/0.4.0.md)。從原始碼打包需先建置捷徑 DEX 和 ARM64 輔助程式。
 
 WebUI 的操作分為四個分頁。
 
 | 分頁 | 功能 |
 | --- | --- |
-| 狀態 | TLS 開關、TLS 埠、TCP 設定埠、Wi-Fi 名稱、區域 IP、Root 狀態、背景心跳、ADB 位址複製、15／60 分鐘限時計時 |
+| 狀態 | TLS 開關、TLS 埠、TCP 設定埠、Wi-Fi 名稱、區域 IP、Root 狀態、背景心跳、ADB 位址複製、5／15／30／60／120 分鐘限時計時 |
 | 無線 | 無線暫停模式、多個信任 SSID、目前網路加入信任、已儲存與可用網路清單、搜尋與排序、固定 TCP 埠、系統配對入口與配對指令複製 |
 | 有線 | USB 暫停模式、USB 插入模式、拔除關閉、MTP 與解鎖等待、前景遊戲／橫屏暫停、遊戲套件清單、已授權金鑰指紋與信任管理 |
 | 設定 | Wi-Fi 自動化、開機首次解鎖後執行、自動複製位址、固定 TCP 模式、桌面 WebUI 捷徑、語言與診斷入口 |
@@ -78,7 +78,7 @@ $ErrorActionPreference = 'Stop'
 ./scripts/build-shortcut.ps1
 ./scripts/build-alarm.ps1  # 需要 Android NDK，產生 arm64-v8a 監測與喚醒元件
 Push-Location module
-tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.4.0-dev.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+tar.exe -a -cf ../Smart-Wired-Wireless-ADB-0.4.0.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 Pop-Location
 ~~~
 
@@ -92,7 +92,7 @@ javac --release 8 -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d
 cp work/shortcut/dex/classes.dex module/lib/shortcut.dex
 "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang -Os -s shortcut/wake.c -o module/lib/wake
 cd module
-zip -r ../Smart-Wired-Wireless-ADB-0.4.0-dev.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
+zip -r ../Smart-Wired-Wireless-ADB-0.4.0.zip module.prop control.sh extra.sh policy.sh usb-rules.sh pause-rules.sh service.sh hotinstall.sh uninstall.sh customize.sh migrate.sh shortcut.sh wifi-events.sh lib LICENSE webroot
 ~~~
 
 產生套件後，依序完成安裝。
