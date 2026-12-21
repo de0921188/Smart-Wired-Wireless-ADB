@@ -19,7 +19,11 @@
 <p class="eyebrow">KERNELSU MODULE / <span>INTERACTIVE DEMO</span></p>
 <h1>Smart Wired<br>&amp; Wireless ADB</h1>
 <p class="intro" data-t="intro">For Android developers switching between a USB cable and Wi-Fi. Try the debugging workflow in your browser before installing the module.</p>
-<a class="primary" data-t="try" href="#demo">Try the demo ↓</a>
+<div class="hero-links">
+<a class="primary" data-t="try" href="#demo">Try in your browser ↓</a>
+<a class="secondary" data-t="viewModule" href="#install">Android module & installation ↗</a>
+</div>
+<p class="demo-access" data-t="demoAccess">No login, download, or phone needed. Start with the USB ADB switch below.</p>
 </section>
 <section class="console" id="demo" aria-labelledby="title">
 <header class="console-head"><div><p class="eyebrow">WEBUI / DEMO</p><h2 id="title" data-t="panel">ADB control panel</h2></div><button id="reset" type="button" data-t="reset">Reset demo</button></header>
@@ -29,6 +33,14 @@
 <div><span>Wi-Fi TLS</span><strong id="wifi-state">Off</strong></div>
 <div><span>TCP</span><strong id="tcp-state">Off</strong></div>
 </div>
+<section class="connection" aria-labelledby="connect-title">
+<h3 id="connect-title" data-t="connectTitle">Sample connection commands</h3>
+<p data-t="connectInfo">Enable simulated Wi-Fi TLS or TCP to copy an example. Replace the example address and port with your own device details before using it.</p>
+<div id="no-endpoints" data-t="noEndpoints">No wireless endpoint active. USB ADB does not use a network address.</div>
+<div id="endpoint-tls" class="endpoint" hidden><label for="command-tls">Wi-Fi TLS</label><input id="command-tls" readonly spellcheck="false"><button id="copy-tls" type="button" data-t="copyCommand">Copy command</button></div>
+<div id="endpoint-tcp" class="endpoint" hidden><label for="command-tcp">TCP</label><input id="command-tcp" readonly spellcheck="false"><button id="copy-tcp" type="button" data-t="copyCommand">Copy command</button></div>
+<p id="copy-status" role="status"></p>
+</section>
 <div class="workbench">
 <div class="controls">
 <section class="control">

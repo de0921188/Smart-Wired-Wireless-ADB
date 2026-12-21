@@ -1,7 +1,15 @@
 "use strict";
 const copy = {
  install:["Install","安裝","安装"], intro:["For Android developers switching between a USB cable and Wi-Fi. Try the debugging workflow in your browser before installing the module.","給在 USB 資料線與 Wi-Fi 之間切換的 Android 開發者。安裝模組前，先在瀏覽器體驗偵錯流程。","给在 USB 数据线与 Wi-Fi 之间切换的 Android 开发者。安装模块前，先在浏览器体验调试流程。"],
- try:["Try the demo ↓","試用 Demo ↓","试用 Demo ↓"], panel:["ADB control panel","ADB 控制面板","ADB 控制面板"],reset:["Reset demo","重設 Demo","重置 Demo"],
+ try:["Try in your browser ↓","直接在瀏覽器試用 ↓","直接在浏览器试用 ↓"],
+ viewModule:["Android module & installation ↗","Android 模組與安裝 ↗","Android 模块与安装 ↗"],
+ demoAccess:["No login, download, or phone needed. Start with the USB ADB switch below.","免登入、免下載，也不用接手機。先試試下方的 USB ADB 開關。","无需登录、下载或连接手机。先试试下方的 USB ADB 开关。"],
+ connectTitle:["Sample connection commands","連線指令範例","连接命令示例"],
+ connectInfo:["Enable simulated Wi-Fi TLS or TCP to copy an example. Replace the example address and port with your own device details before using it.","開啟模擬 Wi-Fi TLS 或 TCP 就能複製範例。實際使用前，請將範例位址和連接埠換成你的裝置資料。","开启模拟 Wi-Fi TLS 或 TCP 即可复制示例。实际使用前，请将示例地址和端口换成你的设备信息。"],
+ noEndpoints:["No wireless endpoint active. USB ADB does not use a network address.","目前沒有啟用的無線端點。USB ADB 不使用網路位址。","当前没有启用的无线端点。USB ADB 不使用网络地址。"],
+ copyCommand:["Copy command","複製指令","复制命令"],
+ copied:["Example command copied.","已複製範例指令。","已复制示例命令。"],
+ copyFallback:["Clipboard unavailable. The command is selected for manual copying.","無法存取剪貼簿。已選取指令，請手動複製。","无法访问剪贴板。已选中命令，请手动复制。"], panel:["ADB control panel","ADB 控制面板","ADB 控制面板"],reset:["Reset demo","重設 Demo","重置 Demo"],
  notice:["Demo only. All controls simulate ADB in this browser. They cannot control or connect to your phone.","僅供 Demo。操作只會改變瀏覽器中的模擬狀態，無法連線或控制你的手機。","仅供 Demo。操作只会改变浏览器中的模拟状态，无法连接或控制你的手机。"],
  usbInfo:["Toggle debugging on a simulated USB data connection.","在模擬的 USB 資料連線上切換偵錯。","在模拟的 USB 数据连接上切换调试。"],enableUsb:["Enable USB ADB","開啟 USB ADB","开启 USB ADB"],disableUsb:["Disable USB ADB","關閉 USB ADB","关闭 USB ADB"],
  wifiTitle:["Trusted Wi-Fi","信任 Wi-Fi","受信任 Wi-Fi"],wifiInfo:["Turn on automation, then connect to the trusted network to see TLS start automatically.","啟用自動化，再選擇信任網路，查看 TLS 如何自動開啟。","启用自动化，再选择受信任网络，查看 TLS 如何自动开启。"],
@@ -38,6 +46,28 @@ const t = (key, port) => copy[key][supported.indexOf(language)].replace("{port}"
 let usb = false, tcp = null;
 let events = [];
 const tls = () => get("auto").checked && get("network").value === "trusted";
+const exampleHost = "192.0.2.10"; // Documentation-only address.
+const exampleTlsPort = 37099;
+let copyStatus = null;
+let endpointRevision = 0;
+for (const channel of ["tls", "tcp"]) {
+ const input = get("command-" + channel);
+ get("copy-" + channel).addEventListener("click", async () => {
+  if (!input.value) return;
+  const revision = ++endpointRevision;
+  try {
+   await navigator.clipboard.writeText(input.value);
+   if (revision !== endpointRevision) return;
+   copyStatus = "copied";
+  } catch {
+   if (revision !== endpointRevision) return;
+   input.focus();
+   input.select();
+   copyStatus = "copyFallback";
+  }
+  get("copy-status").textContent = t(copyStatus);
+ });
+}
 function update() {
  document.documentElement.lang = language;
  document.querySelectorAll("[data-t]").forEach(el => {el.textContent = t(el.dataset.t);});
@@ -49,6 +79,12 @@ function update() {
   get(id).classList.toggle("active", status);
  }
  get("stop").disabled = tcp === null;
+ get("no-endpoints").hidden = tls() || tcp !== null;
+ for (const [channel, port] of [["tls", tls() ? exampleTlsPort : null], ["tcp", tcp]]) {
+  get("endpoint-" + channel).hidden = port === null;
+  get("command-" + channel).value = port === null ? "" : "adb connect " + exampleHost + ":" + port;
+ }
+ get("copy-status").textContent = copyStatus ? t(copyStatus) : "";
  get("events").replaceChildren(...events.map(({key, port, at}) => {
   const item = document.createElement("li"), time = document.createElement("time");
   time.dateTime = at.toISOString();
@@ -58,6 +94,8 @@ function update() {
  }));
 }
 function record(key, port) {
+ copyStatus = null;
+ endpointRevision++;
  events = [{key,port,at:new Date()}, ...events].slice(0,8);
  update();
  get("announcement").textContent = t(key,port);
