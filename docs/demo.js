@@ -9,7 +9,7 @@ const copy = {
  noEndpoints:["No wireless endpoint active. USB ADB does not use a network address.","目前沒有啟用的無線端點。USB ADB 不使用網路位址。","当前没有启用的无线端点。USB ADB 不使用网络地址。"],
  copyCommand:["Copy command","複製指令","复制命令"],
  copied:["Example command copied.","已複製範例指令。","已复制示例命令。"],
- copyFallback:["Clipboard unavailable. The command is selected for manual copying.","無法存取剪貼簿。已選取指令，請手動複製。","无法访问剪贴板。已选中命令，请手动复制。"], panel:["ADB control panel","ADB 控制面板","ADB 控制面板"],reset:["Reset demo","重設 Demo","重置 Demo"],
+ copyFallback:["Not copied. The command is selected. Use your browser’s Copy action.","尚未複製。已選取指令，請使用瀏覽器的複製功能。","尚未复制。已选中命令，请使用浏览器的复制功能。"], panel:["ADB control panel","ADB 控制面板","ADB 控制面板"],reset:["Reset demo","重設 Demo","重置 Demo"],
  notice:["Demo only. All controls simulate ADB in this browser. They cannot control or connect to your phone.","僅供 Demo。操作只會改變瀏覽器中的模擬狀態，無法連線或控制你的手機。","仅供 Demo。操作只会改变浏览器中的模拟状态，无法连接或控制你的手机。"],
  usbInfo:["Toggle debugging on a simulated USB data connection.","在模擬的 USB 資料連線上切換偵錯。","在模拟的 USB 数据连接上切换调试。"],enableUsb:["Enable USB ADB","開啟 USB ADB","开启 USB ADB"],disableUsb:["Disable USB ADB","關閉 USB ADB","关闭 USB ADB"],
  wifiTitle:["Trusted Wi-Fi","信任 Wi-Fi","受信任 Wi-Fi"],wifiInfo:["Turn on automation, then connect to the trusted network to see TLS start automatically.","啟用自動化，再選擇信任網路，查看 TLS 如何自動開啟。","启用自动化，再选择受信任网络，查看 TLS 如何自动开启。"],
@@ -49,7 +49,25 @@ const tls = () => get("auto").checked && get("network").value === "trusted";
 const exampleHost = "192.0.2.10"; // Documentation-only address.
 const exampleTlsPort = 37099;
 let copyStatus = null;
+let copyTimer;
 let endpointRevision = 0;
+function renderCopyStatus() {
+ const toast = get("copy-status");
+ toast.textContent = copyStatus ? t(copyStatus) : "";
+ toast.dataset.outcome = copyStatus || "";
+}
+function showCopyStatus(outcome) {
+ clearTimeout(copyTimer);
+ copyStatus = outcome;
+ renderCopyStatus();
+ // Leave manual-copy instructions visible while the user needs them.
+ if (outcome === "copied") {
+  copyTimer = setTimeout(() => {
+   copyStatus = null;
+   renderCopyStatus();
+  }, 4500);
+ }
+}
 for (const channel of ["tls", "tcp"]) {
  const input = get("command-" + channel);
  get("copy-" + channel).addEventListener("click", async () => {
@@ -58,14 +76,13 @@ for (const channel of ["tls", "tcp"]) {
   try {
    await navigator.clipboard.writeText(input.value);
    if (revision !== endpointRevision) return;
-   copyStatus = "copied";
+   showCopyStatus("copied");
   } catch {
    if (revision !== endpointRevision) return;
    input.focus();
    input.select();
-   copyStatus = "copyFallback";
+   showCopyStatus("copyFallback");
   }
-  get("copy-status").textContent = t(copyStatus);
  });
 }
 function update() {
@@ -84,7 +101,7 @@ function update() {
   get("endpoint-" + channel).hidden = port === null;
   get("command-" + channel).value = port === null ? "" : "adb connect " + exampleHost + ":" + port;
  }
- get("copy-status").textContent = copyStatus ? t(copyStatus) : "";
+ renderCopyStatus();
  get("events").replaceChildren(...events.map(({key, port, at}) => {
   const item = document.createElement("li"), time = document.createElement("time");
   time.dateTime = at.toISOString();
@@ -94,6 +111,7 @@ function update() {
  }));
 }
 function record(key, port) {
+ clearTimeout(copyTimer);
  copyStatus = null;
  endpointRevision++;
  events = [{key,port,at:new Date()}, ...events].slice(0,8);

@@ -9,5 +9,7 @@
 .connection p,#no-endpoints{color:var(--muted);margin:.35rem 0;font-size:.9rem}
 .endpoint{display:grid;grid-template-columns:5rem minmax(0,1fr) auto;gap:.5rem;align-items:center;margin-top:.65rem}
 .endpoint input{min-width:0;width:100%;font: .9rem var(--mono);color:var(--mint);background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.65rem}
-#copy-status:empty{margin:0}
+.copy-toast{position:fixed;z-index:10;inset-inline-end:clamp(.75rem,3vw,1.5rem);bottom:calc(1rem + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 2.5rem);padding:.8rem 1rem;border:1px solid var(--mint);border-radius:.65rem;background:#172d27;color:#d9fff1;box-shadow:0 .6rem 2rem #0008;font-weight:650;pointer-events:none}
+.copy-toast[data-outcome="copyFallback"]{border-color:#ffd98a;background:#35271a;color:#ffe4ad}
+.copy-toast:empty{width:0;padding:0;border:0;box-shadow:none}
 @media(max-width:520px){.endpoint{grid-template-columns:minmax(0,1fr) auto}.endpoint label{grid-column:1/-1}}

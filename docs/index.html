@@ -39,7 +39,7 @@
 <div id="no-endpoints" data-t="noEndpoints">No wireless endpoint active. USB ADB does not use a network address.</div>
 <div id="endpoint-tls" class="endpoint" hidden><label for="command-tls">Wi-Fi TLS</label><input id="command-tls" readonly spellcheck="false"><button id="copy-tls" type="button" data-t="copyCommand">Copy command</button></div>
 <div id="endpoint-tcp" class="endpoint" hidden><label for="command-tcp">TCP</label><input id="command-tcp" readonly spellcheck="false"><button id="copy-tcp" type="button" data-t="copyCommand">Copy command</button></div>
-<p id="copy-status" role="status"></p>
+
 </section>
 <div class="workbench">
 <div class="controls">
@@ -67,5 +67,6 @@
 </section>
 </main>
 <footer><span>QingCode · Apache-2.0</span><div class="count"><a id="counter-provider" href="https://visitor-badge.laobi.icu/" data-t="visits">Demo visits</a><img id="visitor-counter" src="https://visitor-badge.laobi.icu/badge?page_id=de0921188.smart-wired-wireless-adb.demo&amp;left_text=Visits" alt="Third-party demo visit counter" referrerpolicy="no-referrer" width="90" height="20"><span id="counter-error" hidden data-t="counterError">Counter unavailable</span></div></footer>
+<div id="copy-status" class="copy-toast" role="status" aria-atomic="true"></div>
 </body>
 </html>
